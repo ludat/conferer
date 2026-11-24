@@ -8,16 +8,15 @@
       let
         pkgs = import nixpkgs {inherit system;};
 
+        hPkgs = pkgs.haskell.packages.ghc910;
+
         myDevTools = with pkgs; [
-          # hPkgs.ghc
-          # hPkgs.ghcid
-          # hPkgs.ormolu # Haskell formatter
-          # hPkgs.hlint # Haskell codestyle checker
-          # hPkgs.hoogle # Lookup Haskell documentation
-          # hPkgs.haskell-language-server # LSP server for editor
-          # hPkgs.implicit-hie # auto generate LSP hie.yaml file from cabal
-          # hPkgs.retrie # Haskell refactoring tool
-          # hPkgs.cabal-install
+          hPkgs.ghc
+          hPkgs.ghcid
+          hPkgs.hlint # Haskell codestyle checker
+          hPkgs.haskell-language-server # LSP server for editor
+          hPkgs.implicit-hie # auto generate LSP hie.yaml file from cabal
+          hPkgs.cabal-install
           stack-wrapped
           zlib # External C library needed by some Haskell packages
           gmp.dev # External C library needed by some Haskell packages
@@ -34,7 +33,7 @@
           paths = [ pkgs.stack ];
           buildInputs = [ pkgs.makeWrapper ];
           postBuild = ''
-            wrapProgram $out/bin/stack --add-flags "--no-nix"
+            wrapProgram $out/bin/stack --add-flags "--no-nix --system-ghc --no-install-ghc"
           '';
         };
       in {

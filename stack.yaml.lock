@@ -13,7 +13,7 @@ packages:
     hackage: dhall-json-1.7.12
 snapshots:
 - completed:
-    sha256: db422bffc7b66cea3ad1dfa71440d1209e37b6233c4080eb2ea1fb9b91eacde5
-    size: 726109
-    url: https://raw.githubusercontent.com/commercialhaskell/stackage-snapshots/master/lts/24/17.yaml
-  original: lts-24.17
+    sha256: 28449a09208357da94e1976558ede508780271a076375ce89b9fdfd463fabb69
+    size: 731899
+    url: https://raw.githubusercontent.com/commercialhaskell/stackage-snapshots/master/lts/24/68.yaml
+  original: lts-24.68

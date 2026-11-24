@@ -30,7 +30,7 @@ jobs:
           - 'lts-21.25'
           - 'lts-22.18'
           - 'lts-23.28'
-          - 'lts-24.17'
+          - 'lts-24.68'
           - 'nightly'
         exclude:
           # github actions runs with arm for macos
