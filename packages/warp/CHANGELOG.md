@@ -6,6 +6,7 @@ and this project adheres to [PVP](https://pvp.haskell.org/).
 
 ## [Unreleased]
 
+* Added support for new fields `settingsServerState` and `settingsOnConnectionException` (warp >= 3.4.13 / 3.4.16)
 * Added support for new field `settingsConnectionsCounter`
 * Added support for new field `settingsMaxBuilderResponseBufferSize` and `settingsAccept`
 

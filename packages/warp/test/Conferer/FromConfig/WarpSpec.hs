@@ -1,8 +1,13 @@
 {-# LANGUAGE TypeApplications #-}
+{-# LANGUAGE CPP #-}
 module Conferer.FromConfig.WarpSpec where
 
 import Test.Hspec
 import Network.Wai.Handler.Warp
+#if MIN_VERSION_warp(3,4,13)
+import Network.Wai.Handler.Warp.Internal (Settings(..))
+import Data.Maybe (isJust, isNothing)
+#endif
 
 import Conferer
 import Conferer.Test
@@ -38,3 +43,21 @@ spec = do
       config <- configWith [] [("warp.host", "!6")]
       fetchedValue <- fetchKey config "warp" configDef
       fetchedValue `portAndHostShouldBe` (defaultPort, "!6")
+#if MIN_VERSION_warp(3,4,13)
+  describe "fetching a warp configuration with fields that are not user configurable" $ do
+    it "keeps the defaults for serverState and onConnectionException" $ do
+      config <- configWith [] []
+      fetchedValue <- fetchKey config "warp" configDef
+      isNothing (settingsServerState fetchedValue) `shouldBe` True
+#if MIN_VERSION_warp(3,4,16)
+      isNothing (settingsOnConnectionException fetchedValue) `shouldBe` True
+#endif
+#endif
+#if MIN_VERSION_warp(3,4,16)
+    it "keeps a custom onConnectionException from the default settings" $ do
+      config <- configWith [] [("warp.port", "9999")]
+      let customDefault = configDef { settingsOnConnectionException = Just (\_ _ -> pure ()) }
+      fetchedValue <- fetchKey config "warp" customDefault
+      isJust (settingsOnConnectionException fetchedValue) `shouldBe` True
+      getPort fetchedValue `shouldBe` 9999
+#endif
