@@ -9,6 +9,9 @@ and this project adheres to [PVP](https://pvp.haskell.org/).
 ### Changed
 
 * Improved errors when parsing the url
+* Support hedis >= 0.16: `connectAddr` is built from the same `host` and `port`
+  keys as before (`port` can still be a unix socket path), and the new fields
+  `username`, `numStripes`, `poolLabel` and `hooks` are supported
 
 ## [v1.1.0.0] 2021-03-07
 

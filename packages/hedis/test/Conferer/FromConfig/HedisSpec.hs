@@ -8,7 +8,24 @@ import Database.Redis
 
 import Conferer
 import Conferer.Test
+#if MIN_VERSION_hedis(0,16,0)
+import Conferer.FromConfig.Hedis (PortOrUnixSocket(..))
+#endif
 
+#if MIN_VERSION_hedis(0,16,0)
+type PortID = PortOrUnixSocket
+
+portAndHostShouldBe :: ConnectInfo -> (PortID, String) -> Expectation
+portAndHostShouldBe fetchedSettings (port, host) =
+  connectAddr fetchedSettings `shouldBe` case port of
+    PortNumber n -> ConnectAddrHostPort host n
+    UnixSocket path -> ConnectAddrUnixSocket path
+
+spec :: Spec
+spec = do
+  let defaultPort = PortNumber 6379
+      defaultHost = "localhost"
+#else
 portAndHostShouldBe :: ConnectInfo -> (PortID, String) -> Expectation
 portAndHostShouldBe fetchedSettings (port, host) = do
   connectPort fetchedSettings `shouldBe` port
@@ -18,6 +35,7 @@ spec :: Spec
 spec = do
   let defaultPort = connectPort configDef
       defaultHost = connectHost configDef
+#endif
   describe "fetching a hedis configuration from a totally empty config" $ do
     it "throws an exception" $ do
       config <- configWith [] []
@@ -83,4 +101,40 @@ spec = do
         fetchedValue `portAndHostShouldBe` (PortNumber 42, "host")
         connectMaxConnections fetchedValue
           `shouldBe` 73
+#endif
+
+#if MIN_VERSION_hedis(0,16,0)
+  describe "with a unix socket configured as port" $ do
+    it "returns a hedis config connecting to that unix socket" $ do
+      config <- configWith [] [("hedis.port", "/tmp/redis.sock")]
+      fetchedValue <- fetchKey config "hedis" configDef
+      connectAddr fetchedValue
+        `shouldBe` ConnectAddrUnixSocket "/tmp/redis.sock"
+
+  describe "with a default connecting to a unix socket" $ do
+    it "keeps the unix socket" $ do
+      config <- configWith [] []
+      fetchedValue <- fetchKey config "hedis" $
+        configDef {connectAddr = ConnectAddrUnixSocket "/tmp/redis.sock"}
+      connectAddr fetchedValue
+        `shouldBe` ConnectAddrUnixSocket "/tmp/redis.sock"
+
+  describe "with configured username, numStripes and poolLabel" $ do
+    it "returns a hedis config with those values" $ do
+      config <- configWith []
+        [ ("hedis.username", "user")
+        , ("hedis.numStripes", "4")
+        , ("hedis.poolLabel", "label")
+        ]
+      fetchedValue <- fetchKey config "hedis" configDef
+      connectUsername fetchedValue `shouldBe` Just "user"
+      connectNumStripes fetchedValue `shouldBe` Just 4
+      connectPoolLabel fetchedValue `shouldBe` "label"
+
+  describe "with a url with a username" $ do
+    it "returns a hedis config with the username from the url" $ do
+      config <- configWith [] [("hedis.url", "redis://username:password@host:42")]
+      fetchedValue <- fetchKey config "hedis" configDef
+      connectUsername fetchedValue `shouldBe` Just "username"
+      connectAuth fetchedValue `shouldBe` Just "password"
 #endif
