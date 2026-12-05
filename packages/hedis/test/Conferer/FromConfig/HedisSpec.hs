@@ -105,11 +105,18 @@ spec = do
 
 #if MIN_VERSION_hedis(0,16,0)
   describe "with a unix socket configured as port" $ do
+#ifdef mingw32_HOST_OS
+    it "fails since unix sockets are not supported on windows" $ do
+      config <- configWith [] [("hedis.port", "/tmp/redis.sock")]
+      fetchKey config "hedis" (configDef :: ConnectInfo)
+        `shouldThrow` anyException
+#else
     it "returns a hedis config connecting to that unix socket" $ do
       config <- configWith [] [("hedis.port", "/tmp/redis.sock")]
       fetchedValue <- fetchKey config "hedis" configDef
       connectAddr fetchedValue
         `shouldBe` ConnectAddrUnixSocket "/tmp/redis.sock"
+#endif
 
   describe "with a default connecting to a unix socket" $ do
     it "keeps the unix socket" $ do
