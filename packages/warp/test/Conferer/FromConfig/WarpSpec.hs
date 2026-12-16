@@ -61,3 +61,14 @@ spec = do
       isJust (settingsOnConnectionException fetchedValue) `shouldBe` True
       getPort fetchedValue `shouldBe` 9999
 #endif
+#if MIN_VERSION_warp(3,4,21)
+  describe "fetching a warp configuration with unsafeClose" $ do
+    it "keeps the default for unsafeClose" $ do
+      config <- configWith [] []
+      fetchedValue <- fetchKey config "warp" configDef
+      settingsUnsafeClose fetchedValue `shouldBe` settingsUnsafeClose configDef
+    it "returns a warp config with unsafeClose set to the overriden one" $ do
+      config <- configWith [] [("warp.unsafeClose", "true")]
+      fetchedValue <- fetchKey config "warp" configDef
+      settingsUnsafeClose fetchedValue `shouldBe` True
+#endif
