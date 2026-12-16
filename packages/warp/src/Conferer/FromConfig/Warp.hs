@@ -116,6 +116,9 @@ deconstructSettingsToDefaults Settings{..} =
 #if MIN_VERSION_warp(3,4,16)
   , ("onConnectionException", toDyn settingsOnConnectionException)
 #endif
+#if MIN_VERSION_warp(3,4,21)
+  , ("unsafeClose", toDyn settingsUnsafeClose)
+#endif
   ]
 
 -- | Newtype wrapper for the 'settingsFork' value that has too much polymorphism
@@ -193,5 +196,8 @@ instance FromConfig Settings where
 #endif
 #if MIN_VERSION_warp(3,4,16)
     NotUserConfigurable settingsOnConnectionException <- fetchFromConfig (key /. "onConnectionException") config
+#endif
+#if MIN_VERSION_warp(3,4,21)
+    settingsUnsafeClose <- fetchFromConfig (key /. "unsafeClose") config
 #endif
     return Settings{..}

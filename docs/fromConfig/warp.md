@@ -162,6 +162,16 @@ Default: Nothing
 
 Since 3.3.11
 
+### `unsafeClose :: Bool`
+
+Whether to close connections with network's `unsafeClose` and `unsafeGracefulClose`, which skip the IO
+manager. Use this only if no thread uses a connection's socket after warp closes it, which
+`responseRaw` applications cannot always promise.
+
+Default: False
+
+Since 3.4.21
+
 ## Not user configurable
 
 There are many configuration values that are not configurable through conferer since they are not
