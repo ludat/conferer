@@ -39,7 +39,7 @@ library
       StrictData
   ghc-options: -Wall -Wredundant-constraints -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns
   build-depends:
-      aeson >=0.10 && <2.3
+      aeson >=0.10 && <2.4
     , base >=4.3 && <5.0
     , bytestring >=0.10 && <0.13
     , conferer >=1.1.0.0 && <2.0.0.0
@@ -69,7 +69,7 @@ test-suite specs
       StrictData
   ghc-options: -Wall -Wredundant-constraints -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -main-is ConfererAesonSpecMain
   build-depends:
-      aeson >=0.10 && <2.3
+      aeson >=0.10 && <2.4
     , aeson-qq
     , base >=4.3 && <5.0
     , bytestring >=0.10 && <0.13
