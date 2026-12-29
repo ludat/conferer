@@ -108,7 +108,7 @@ instance DefaultConfig Redis.ConnectInfo where
   configDef = Redis.defaultConnectInfo
 
 instance FromConfig Redis.ConnectInfo where
-  fromConfig key originalConfig = do
+  fromConfig = opaque $ \key originalConfig -> do
     firstConfig <- addDefaultsAfterDeconstructingToDefaults deconstructConnInfoToDefaults key originalConfig
 
 -- For hedis < 0.10.0 `Redis.parseConnectInfo` doesn't exist so in that case

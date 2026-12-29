@@ -6,7 +6,9 @@ and this project adheres to [PVP](https://pvp.haskell.org/).
 
 ## [Unreleased]
 
-Nothing
+### Changed
+
+* Update instance to the new `FromConfig`
 
 ## [v1.0.0.0] 2020-12-29
 

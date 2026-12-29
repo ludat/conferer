@@ -31,13 +31,16 @@ This source allows conferer to read configuration from .properties file:
 NOTE: This source is quite rigid now, in the future when we see how users use this module we'll
 expand it
 
-This module is configured recursively, it uses the `"env"` key to find out which file to use
+This module is configured recursively, it uses the `"conferer.env"` key to find out which file to use
 like `config/${env}.properties`, so if it's set to production the file will be
-`config/production.properties`. If no `env` key is set, `"development"` will be used.
+`config/production.properties`. If no `conferer.env` key is set, `"development"` will be used.
 
 The User (or The Programmer) can also provide a `Key` to look for a filepath pointing to the
-configuration file, so setting `config.file=somefile.properties` will use that file ignoring
-the `"env"` key.
+configuration file, so setting `conferer.config.file=somefile.properties` will use that file ignoring
+the `"conferer.env"` key. That file must exist, only the default one is optional.
+
+These keys are read from the sources that come before this one, so with the default config they can
+be set using cli args (`--conferer.config.file=...`) or env vars (`AWESOMEAPP_CONFERER_CONFIG_FILE`).
 
 The format of the file is as follows:
 

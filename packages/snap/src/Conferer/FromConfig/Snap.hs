@@ -79,7 +79,7 @@ desconstructSnapConfigToDefaults Snap.Config{..} =
   ]
 
 instance forall a m. (FromConfig a, Typeable a, Snap.MonadSnap m, Typeable m) => FromConfig (Snap.Config m a) where
-  fromConfig key originalConfig = do
+  fromConfig = opaque $ \key originalConfig -> do
     config <- addDefaultsAfterDeconstructingToDefaults
       (desconstructSnapConfigToDefaults :: Snap.Config m a -> [(Key, Dynamic)])
       key originalConfig

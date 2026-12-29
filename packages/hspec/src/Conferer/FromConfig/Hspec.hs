@@ -31,14 +31,14 @@ import qualified Test.Hspec.Core.Formatters as FormattersV1
 
 #if MIN_VERSION_hspec_core(2,9,0)
 instance FromConfig Hspec.UnicodeMode where
-  fromConfig key config = do
+  fromConfig =
     fetchFromConfigWith (
       (\case
         "auto" -> Just Hspec.UnicodeAuto
         "never" -> Just Hspec.UnicodeNever
         "always" -> Just Hspec.UnicodeAlways
         _ -> Nothing
-      ) . toLower) key config
+      ) . toLower)
 
 newtype AvailableFormatters =
   AvailableFormatters [(String, Hspec.FormatConfig -> IO Hspec.Format)]
@@ -49,8 +49,8 @@ newtype Format
   = Format { unFormat :: Hspec.FormatConfig -> IO Hspec.Format }
 
 instance FromConfig Format where
-  fromConfig key config = do
-    formatter <- fetchFromConfigWith (
+  fromConfig =
+    fmap (Format . FormattersV2.formatterToFormat) $ fetchFromConfigWith (
       (\case
         "silent" -> Just FormattersV2.silent
         "checks" -> Just FormattersV2.checks
@@ -59,8 +59,7 @@ instance FromConfig Format where
         "failed-examples" -> Just FormattersV2.failed_examples
         "failed_examples" -> Just FormattersV2.failed_examples
         _ -> Nothing
-      ) . toLower) key config
-    pure $ Format $ FormattersV2.formatterToFormat formatter
+      ) . toLower)
 #endif
 
 instance FromConfig Hspec.ColorMode where
@@ -183,7 +182,7 @@ desconstructHspecConfigToDefaults Hspec.Config{..} =
   ]
 
 instance FromConfig Hspec.Config where
-  fromConfig key originalConfig = do
+  fromConfig = opaque $ \key originalConfig -> do
     config <- addDefaultsAfterDeconstructingToDefaults
       desconstructHspecConfigToDefaults
       key originalConfig

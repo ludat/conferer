@@ -28,6 +28,7 @@ library
       Conferer.Config
       Conferer.Config.Internal
       Conferer.Config.Internal.Types
+      Conferer.Fetch.Internal
       Conferer.FromConfig
       Conferer.FromConfig.Internal
       Conferer.FromConfig.Internal.Types
@@ -72,6 +73,7 @@ test-suite specs
   main-is: ConfererSpecMain.hs
   other-modules:
       Conferer.ConfigSpec
+      Conferer.FetchSpec
       Conferer.FromConfig.BoolSpec
       Conferer.FromConfig.Extended
       Conferer.FromConfig.FileSpec
@@ -84,6 +86,7 @@ test-suite specs
       Conferer.KeySpec
       Conferer.Source.CLIArgsSpec
       Conferer.Source.EnvSpec
+      Conferer.Source.FilesSpec
       Conferer.Source.InMemorySpec
       Conferer.Source.NamespacedSpec
       Conferer.Source.NullSpec

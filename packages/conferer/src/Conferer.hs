@@ -21,12 +21,14 @@ module Conferer
   -- | These functions allow you to get any type that implements 'FromConfig'
   , fetch
   , fetch'
+  , asTopLevel
   , fetchKey
   , fetchFromConfig
   , safeFetchKey
   , unsafeFetchKey
   , DefaultConfig(..)
-  , FromConfig
+  , FromConfig(fieldDocs)
+  , doc
   -- * Some useful types
   , Config
   , Key
@@ -47,14 +49,14 @@ import Conferer.FromConfig.Internal.Types
 import Control.Exception
 import System.Exit (exitFailure)
 import System.IO (hPutStrLn, stderr)
+import Conferer.Fetch.Internal
+import Conferer.Source.Files (configFileKey)
 
 -- | Use the 'FromConfig' instance to get a value of type @a@ from the config
 --   using some default fallback. The most common use for this is creating a custom
 --   record and using this function to fetch it at initialization time.
 --
---   This function throws only parsing exceptions when the values are present
---   but malformed somehow (@"abc"@ as an Int) but that depends on the 'FromConfig'
---   implementation for the type.
+--   If there are problems with the configuration it prints all of them and exits.
 fetch :: forall a. (FromConfig a, Typeable a, DefaultConfig a) => Config -> IO a
 fetch c = fetch' c configDef
 
@@ -62,7 +64,12 @@ fetch c = fetch' c configDef
 --   the default from 'configDef'
 fetch' :: forall a. (FromConfig a, Typeable a) => Config -> a -> IO a
 fetch' c a = do
-  asTopLevel $ fetchFromRootConfigWithDefault c a
+  result <- fetchResult "" $ addDefault "" a c
+  case resultValue result of
+    Right value -> return value
+    Left problems -> do
+      mapM_ (hPutStrLn stderr . displayProblem) problems
+      exitFailure
 
 -- | Given an IO action, it runs and if it throws a Conferer related exception
 -- it pretty prints the error and exits the program with failure.
@@ -99,7 +106,7 @@ mkConfig appName =
   pure emptyConfig
   >>= addSource (Cli.fromConfig)
   >>= addSource (Env.fromConfig appName)
-  >>= addSource (PropertiesFile.fromConfig "config.file")
+  >>= addSource (PropertiesFile.fromConfig configFileKey)
 
 -- | Create a 'Config' with the given defaults and source creators.
 --   The sources will take precedence by the order they have in the list (earlier in

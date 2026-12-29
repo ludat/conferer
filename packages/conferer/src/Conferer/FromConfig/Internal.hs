@@ -6,6 +6,8 @@
 -- Portability: portable
 --
 -- Internal module providing FromConfig functionality
+{-# OPTIONS_GHC -Wno-redundant-constraints #-}
+{-# LANGUAGE DataKinds #-}
 {-# LANGUAGE FlexibleContexts #-}
 {-# LANGUAGE DefaultSignatures #-}
 {-# LANGUAGE FlexibleInstances #-}
@@ -13,41 +15,36 @@
 {-# LANGUAGE TypeOperators #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE AllowAmbiguousTypes #-}
-{-# LANGUAGE CPP #-}
 
-module Conferer.FromConfig.Internal where
+module Conferer.FromConfig.Internal
+  ( module Conferer.FromConfig.Internal
+  , NotUserConfigurable(..)
+  , unwrapNotConfigurable
+  , OverrideFromConfig(..)
+  ) where
 
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Text
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy as LBS
-import Control.Exception
-import Data.Typeable
-import Text.Read (readMaybe)
-import Data.Dynamic
-import GHC.Generics
-import Data.Function ((&))
-
-import Conferer.Key
-import Conferer.Config.Internal.Types
-import Conferer.FromConfig.Internal.Types
-import Conferer.Config.Internal
 import qualified Data.Char as Char
-import Control.Monad (forM)
-import Data.Maybe (fromMaybe, mapMaybe)
-import qualified System.FilePath as FilePath
-import Data.List
-    ( nub
-    , sort
-#if !MIN_VERSION_base(4,20,0)
-    , foldl'
-#endif
-    )
+import Data.Dynamic
+import Data.Function ((&))
+import Data.List.NonEmpty (NonEmpty (..))
+import Data.Maybe (fromMaybe)
 import Data.String (IsString(..))
-#if __GLASGOW_HASKELL__ < 808
-import Data.Void (absurd)
-#endif
+import Data.Typeable
+import GHC.Generics
+import GHC.Records (HasField)
+import GHC.TypeLits (KnownSymbol, symbolVal)
+import qualified System.FilePath as FilePath
+import Text.Read (readMaybe)
+
+import Conferer.Config.Internal
+import Conferer.Config.Internal.Types
+import Conferer.Fetch.Internal
+import Conferer.Key
 
 -- | The typeclass for defining the way to get values from a 'Config', hiding the
 -- 'Text' based nature of the 'Conferer.Source.Source's and parse whatever value
@@ -59,11 +56,9 @@ import Data.Void (absurd)
 -- It provides a reasonable default using 'Generic's so most of the time user need
 -- not to implement this typeclass.
 class FromConfig a where
-  -- | This function uses a 'Config' and a scoping 'Key' to get a value.
+  -- | Description of how to read this type.
   --
   -- Some conventions:
-  --
-  -- * When some 'Key' is missing this function should throw 'MissingRequiredKey'
   --
   -- * For any t it should hold that @fetchFromConfig k (config & addDefault k t) == t@
   -- meaning that a default on the same key with the right type should be used as a
@@ -71,24 +66,60 @@ class FromConfig a where
   --
   -- * Try desconstructing the value in as many keys as possible since is allows easier
   -- partial overriding.
-  fromConfig :: Key -> Config -> IO a
-  default fromConfig :: (Typeable a, Generic a, IntoDefaultsG (Rep a), FromConfigG (Rep a)) => Key -> Config -> IO a
-  fromConfig key config = do
-    let configWithDefaults = case getKeyFromDefaults @a key config of
-          FoundInDefaults d _ -> config & addDefaults (intoDefaultsG key $ from d)
-          _ -> config
-    to <$> fromConfigG key configWithDefaults
+  fromConfig :: Fetch a
+  default fromConfig :: (Typeable a, Generic a, IntoDefaultsG (Rep a), FromConfigG (Rep a)) => Fetch a
+  fromConfig =
+    withDefaults (intoDefaultsG "" . from) $
+      to <$> fromConfigG [ (name, text) | FieldDoc name text <- fieldDocs @a ]
 
--- | Main function to get keys from a config, it wraps 'fromConfig' with some general
+  -- | Descriptions for the fields of a record, only used by the 'Generic' based
+  -- 'fromConfig'.
+  --
+  -- > fieldDocs = [ doc @"appConfigSeed" "Seed for the random generator" ]
+  fieldDocs :: [FieldDoc a]
+  fieldDocs = []
 
--- functionallity, like fetch overriding.
+-- | Description of a field of the record @a@, created using 'doc'
+data FieldDoc a = FieldDoc String Text
+  deriving (Show, Eq)
+
+-- | Describe a field of a record, it doesn't compile if there is no such field.
+doc :: forall name a field. (KnownSymbol name, HasField name a field) => Text -> FieldDoc a
+doc = FieldDoc (symbolVal (Proxy @name))
+
+-- | The way to read any type that implements 'FromConfig', to use it inside of
+-- another 'Fetch'
+fetched :: forall a. (FromConfig a, Typeable a) => Fetch a
+fetched = Typed id fromConfig
+
+-- | Read some key (relative to the current one), with a description for the user
+field :: forall a. (FromConfig a, Typeable a) => Key -> Text -> Fetch a
+field key description = At key (Just description) fetched
+
+-- | Read some key (relative to the current one) that can only be set by the
+-- programmer
+internalField :: forall a. Typeable a => Key -> Fetch a
+internalField key = At key Nothing $ Internal unwrapNotConfigurable
+
+-- | Use the default for the whole value to provide defaults for its parts
+withDefaults :: Typeable a => (a -> [(Key, Dynamic)]) -> Fetch a -> Fetch a
+withDefaults = WithDefaults id
+
+-- | Main function to get keys from a config.
+--
+-- In case of many problems it only throws the first one, to get all of them
+-- use 'fetchResult'
 fetchFromConfig :: forall a. (FromConfig a, Typeable a) => Key -> Config -> IO a
-fetchFromConfig key config =
-  case getKeyFromDefaults @(OverrideFromConfig a) key config of
-    FoundInDefaults (OverrideFromConfig fetch) _ ->
-      fetch key $ removeDefault @(OverrideFromConfig a) key config
-    _ ->
-      fromConfig key config
+fetchFromConfig key config = do
+  result <- fetchResult key config
+  case resultValue result of
+    Right a -> return a
+    Left (problem :| _) -> throwProblem problem
+
+-- | Same as 'fetchFromConfig' but it never throws because of the configuration,
+-- it returns every problem and where each value came from.
+fetchResult :: forall a. (FromConfig a, Typeable a) => Key -> Config -> IO (Result a)
+fetchResult key config = runFetch key config fetched
 
 -- | Utility only typeclass to smooth the naming differences between default values for
 -- external library settings
@@ -97,137 +128,45 @@ fetchFromConfig key config =
 class DefaultConfig a where
   configDef :: a
 
--- | Newtype used to provide a 'FromConfig' instance for things that can have defaults
--- but are not user configurable
-newtype NotUserConfigurable a
-  = NotUserConfigurable a
-  deriving (Show, Eq)
-
-
--- | Simple function to unwrap a 'NotUserConfigurable' inner value
-unwrapNotConfigurable :: NotUserConfigurable a -> a
-unwrapNotConfigurable (NotUserConfigurable a) = a
-
 instance Typeable a => FromConfig (NotUserConfigurable a) where
-  fromConfig key config =
-    case getKeyFromDefaults @(OverrideFromConfig a) key config of
-      FoundInDefaults (OverrideFromConfig fetch) _ ->
-        fmap NotUserConfigurable $ fetch key $ removeDefault @(OverrideFromConfig a) key config
-      MissingKey () _keys ->
-        case getKeyFromDefaults @(NotUserConfigurable a) key config of
-          FoundInDefaults a _key ->
-            pure a
-          MissingKey () _ ->
-            case getKeyFromDefaults @a key config of
-              FoundInDefaults a _key ->
-                pure $ NotUserConfigurable a
-              MissingKey () keys ->
-                throwMissingRequiredKeys @(NotUserConfigurable a) keys config
-#if __GLASGOW_HASKELL__ < 808
-              FoundInSources v _ _ -> absurd v
-#endif
-#if __GLASGOW_HASKELL__ < 808
-          FoundInSources v _ _ -> absurd v
-#endif
-#if __GLASGOW_HASKELL__ < 808
-      FoundInSources v _ _ -> absurd v
-#endif
+  fromConfig = Internal id
 
 instance DefaultConfig a => DefaultConfig (NotUserConfigurable a) where
   configDef = NotUserConfigurable configDef
 
 instance FromConfig () where
-  fromConfig _key _config = return ()
+  fromConfig = pure ()
 
 instance FromConfig String where
-  fromConfig = fetchFromConfigWith (Just . Text.unpack)
+  fromConfig = fetchFromConfigShownWith show (Just . Text.unpack)
 
 instance {-# OVERLAPPABLE #-} (Typeable a, FromConfig a) =>
     FromConfig [a] where
-  fromConfig key config = do
-    keysForItems <- getSubkeysForItems
-    case keysForItems of
-      Nothing -> do
-        case getKeyFromDefaults @[a] key config of
-          FoundInDefaults a _keys ->
-            pure a
-          MissingKey () keys ->
-            throwMissingRequiredKeys @String (fmap (/. "keys") keys) config
-#if __GLASGOW_HASKELL__ < 808
-          FoundInSources v _ _ ->
-            absurd v
-#endif
-      Just subkeys -> do
-        let configWithDefaults :: Config =
-              case getKeyFromDefaults @[a] key config of
-                FoundInDefaults defaults _ ->
-                  foldl' (\c (index, value) ->
-                    c & addDefault (key /. "defaults" /. mkKey (show index)) value) config
-                  $ zip [0 :: Integer ..] defaults
-                _ -> config
-        forM subkeys $ \k -> do
-          fetchFromConfig @a (key /. k)
-            (if isKeyPrefixOf (key /. "defaults") (key /. k)
-              then
-                configWithDefaults
-              else
-                configWithDefaults & addKeyMappings [(key /. k, key /. "prototype")])
-    where
-    getSubkeysForItems :: IO (Maybe [Key])
-    getSubkeysForItems = do
-      fetchFromConfig @(Maybe Text) (key /. "keys") config
-        >>= \case
-          Just rawKeys -> do
-            return $
-              Just $
-              nub $
-              filter (/= "") $
-              mkKey .
-              Text.unpack <$>
-              Text.split (== ',') rawKeys
-          Nothing -> do
-            subelements <-
-              sort
-              . nub
-              . filter (not . (`elem` ["prototype", "keys", "defaults"]))
-              . mapMaybe (\k -> case rawKeyComponents <$> stripKeyPrefix key k of
-                    Just (subkey:_) -> Just $ fromText subkey
-                    _ -> Nothing)
-              <$> listSubkeys key config
-            return $ if null subelements then Nothing else Just subelements
+  fromConfig = ListOf id fetched
 
 instance FromConfig Int where
-  fromConfig = fetchFromConfigByRead
+  fromConfig = fetchFromConfigShownWith show (readMaybe . Text.unpack)
 
 instance FromConfig Integer where
-  fromConfig = fetchFromConfigByRead
+  fromConfig = fetchFromConfigShownWith show (readMaybe . Text.unpack)
 
 instance FromConfig Float where
-  fromConfig = fetchFromConfigByRead
+  fromConfig = fetchFromConfigShownWith show (readMaybe . Text.unpack)
 
 instance FromConfig BS.ByteString where
-  fromConfig = fetchFromConfigWith (Just . Text.encodeUtf8)
+  fromConfig = fetchFromConfigShownWith show (Just . Text.encodeUtf8)
 
 instance FromConfig LBS.ByteString where
-  fromConfig = fetchFromConfigWith (Just . LBS.fromStrict . Text.encodeUtf8)
+  fromConfig = fetchFromConfigShownWith show (Just . LBS.fromStrict . Text.encodeUtf8)
 
 instance forall a. (Typeable a, FromConfig a) => FromConfig (Maybe a) where
-  fromConfig key config = do
-    let
-      configWithUnwrappedDefault =
-        case getKeyFromDefaults @(Maybe a) key config of
-          FoundInDefaults (Just defaultThing) _ -> do
-            config & addDefault key defaultThing
-          _ -> do
-            config
-    (Just <$> fetchFromConfig @a key configWithUnwrappedDefault)
-      `catch` (\(_e :: MissingRequiredKey) -> return Nothing)
+  fromConfig = Optional id fetched
 
 instance FromConfig Text where
-  fromConfig = fetchFromConfigWith Just
+  fromConfig = fetchFromConfigShownWith show Just
 
 instance FromConfig Bool where
-  fromConfig = fetchFromConfigWith parseBool
+  fromConfig = fetchFromConfigShownWith show parseBool
 
 -- | A newtype wrapper for a 'FilePath' to allow implementing 'FromConfig'
 -- with something better than just a 'String'
@@ -243,32 +182,28 @@ instance IsString File where
   fromString s = File s
 
 instance FromConfig File where
-  fromConfig key config = do
-    let defaultPath =
-          case getKeyFromDefaults @File key config of
-            FoundInDefaults v _ -> Just v
-            _ -> Nothing
-
-    filepath <- fetchFromConfig @(Maybe String) key config
-
-    extension <- fetchFromConfig @(Maybe String) (key /. "extension") config
-    dirname <- fetchFromConfig @(Maybe String) (key /. "dirname") config
-    basename <- fetchFromConfig @(Maybe String) (key /. "basename") config
-    filename <- fetchFromConfig @(Maybe String) (key /. "filename") config
-
-    let
-      constructedFilePath =
-        applyIfPresent FilePath.replaceDirectory dirname
-        $ applyIfPresent FilePath.replaceBaseName basename
-        $ applyIfPresent FilePath.replaceExtension extension
-        $ applyIfPresent FilePath.replaceFileName filename
-        $ fromMaybe (unFile $ fromMaybe "" defaultPath) filepath
-    if FilePath.isValid constructedFilePath
-      then return $ File constructedFilePath
-      else throwMissingRequiredKey @File key config
+  fromConfig =
+    withDefaults (\(File path) -> [("", toDyn path)]) $
+    Require id $
+      buildPath
+        <$> fetched
+        <*> field "extension" "Replace the extension of the path"
+        <*> field "dirname" "Replace the directory of the path"
+        <*> field "basename" "Replace the file name of the path, keeping its extension"
+        <*> field "filename" "Replace the file name of the path"
     where
-      applyIfPresent f maybeComponent =
-        (\fp -> maybe fp (f fp) maybeComponent)
+      buildPath filepath extension dirname basename filename =
+        let
+          path =
+            applyIfPresent FilePath.replaceDirectory dirname
+            $ applyIfPresent FilePath.replaceBaseName basename
+            $ applyIfPresent FilePath.replaceExtension extension
+            $ applyIfPresent FilePath.replaceFileName filename
+            $ fromMaybe "" filepath
+        in if FilePath.isValid path then Just (File path) else Nothing
+      applyIfPresent :: (FilePath -> String -> FilePath) -> Maybe String -> FilePath -> FilePath
+      applyIfPresent f maybeComponent path =
+        maybe path (f path) maybeComponent
 
 -- | Helper function to parse a 'Bool' from 'Text'
 parseBool :: Text -> Maybe Bool
@@ -287,41 +222,21 @@ parseBool text =
     "1" -> pure True
     _ -> Nothing
 
--- | Special type that's used internally to implement fromConfig
--- overriding.
-data OverrideFromConfig a =
-  OverrideFromConfig (Key -> Config -> IO a)
-
--- | Allow the programmer to override this 'FromConfig' instance by providing
--- a special 'OverrideFromConfig' value.
---
--- To avoid infinite recursion we remove the Override before calling the value
-
--- | Helper function to implement fetchFromConfig using the 'Read' instance
-fetchFromConfigByRead :: (Typeable a, Read a) => Key -> Config -> IO a
+-- | Helper function to implement 'fromConfig' using the 'Read' instance
+fetchFromConfigByRead :: (Typeable a, Read a) => Fetch a
 fetchFromConfigByRead = fetchFromConfigWith (readMaybe . Text.unpack)
 
--- | Helper function to implement fetchFromConfig using the 'IsString' instance
-fetchFromConfigByIsString :: (Typeable a, IsString a) => Key -> Config -> IO a
+-- | Helper function to implement 'fromConfig' using the 'IsString' instance
+fetchFromConfigByIsString :: (Typeable a, IsString a) => Fetch a
 fetchFromConfigByIsString = fetchFromConfigWith (Just . fromString . Text.unpack)
 
--- | Helper function to implement fetchFromConfig using some parsing function
-fetchFromConfigWith :: forall a. Typeable a => (Text -> Maybe a) -> Key -> Config -> IO a
-fetchFromConfigWith parseValue key config = do
-  getKey @a key config >>=
-    \case
-      MissingKey () k -> do
-        throwMissingRequiredKeys @a k config
+-- | Helper function to implement 'fromConfig' using some parsing function
+fetchFromConfigWith :: forall a. Typeable a => (Text -> Maybe a) -> Fetch a
+fetchFromConfigWith = Value id Nothing
 
-      FoundInSources value index k ->
-        case parseValue value of
-          Just a -> do
-            return a
-          Nothing -> do
-            throwConfigParsingError @a k value index config
-
-      FoundInDefaults a _k ->
-        return a
+-- | Same as 'fetchFromConfigWith' but it can also show the default to the user
+fetchFromConfigShownWith :: forall a. Typeable a => (a -> String) -> (Text -> Maybe a) -> Fetch a
+fetchFromConfigShownWith render = Value id (Just $ Text.pack . render)
 
 -- | Helper function does the plumbing of desconstructing a default into smaller
 -- defaults, which is usefull for nested 'fetchFromConfig'.
@@ -369,54 +284,56 @@ fetchFromRootConfigWithDefault :: forall a. (Typeable a, FromConfig a) => Config
 fetchFromRootConfigWithDefault config configDefault =
   fetchFromRootConfig (config & addDefault "" configDefault)
 
+-- | Get the key for a field, removing the name of the constructor if it's used
+-- as a prefix
+fieldKey :: String -> String -> Key
+fieldKey constructorName selectorName =
+  fromText $
+    case Text.stripPrefix prefix fieldName of
+      Just stripped -> lowerFirst stripped
+      Nothing -> fromMaybe fieldName $ Text.stripPrefix underscorePrefix fieldName
+  where
+    fieldName = Text.pack selectorName
+    prefix = lowerFirst $ Text.pack constructorName
+    underscorePrefix = Text.concat ["_", prefix, "_"]
+    lowerFirst t = case Text.uncons t of
+      Just (c, ts) -> Text.cons (Char.toLower c) ts
+      Nothing -> t
+
 -- | Purely 'Generic's machinery, ignore...
+--
+-- The parameter has the descriptions by field name
 class FromConfigG f where
-  fromConfigG :: Key -> Config -> IO (f a)
+  fromConfigG :: [(String, Text)] -> Fetch (f a)
 
 instance FromConfigG inner =>
     FromConfigG (D1 metadata inner) where
-  fromConfigG key config = do
-    M1 <$> fromConfigG key config
+  fromConfigG docs = M1 <$> fromConfigG docs
 
 instance (FromConfigWithConNameG inner, Constructor constructor) =>
     FromConfigG (C1 constructor inner) where
-  fromConfigG key config =
-    M1 <$> fromConfigWithConNameG @inner (conName @constructor undefined) key config
+  fromConfigG docs =
+    M1 <$> fromConfigWithConNameG @inner (conName @constructor undefined) docs
 
 -- | Purely 'Generic's machinery, ignore...
 class FromConfigWithConNameG f where
-  fromConfigWithConNameG :: String -> Key -> Config -> IO (f a)
+  fromConfigWithConNameG :: String -> [(String, Text)] -> Fetch (f a)
 
 instance (FromConfigWithConNameG left, FromConfigWithConNameG right) =>
     FromConfigWithConNameG (left :*: right) where
-  fromConfigWithConNameG s key config = do
-    leftValue <- fromConfigWithConNameG @left s key config
-    rightValue <- fromConfigWithConNameG @right s key config
-    return (leftValue :*: rightValue)
+  fromConfigWithConNameG s docs =
+    (:*:)
+      <$> fromConfigWithConNameG @left s docs
+      <*> fromConfigWithConNameG @right s docs
 
 instance (FromConfigG inner, Selector selector) =>
     FromConfigWithConNameG (S1 selector inner) where
-  fromConfigWithConNameG s key config =
-    let
-      applyFirst :: (Char -> Char) -> Text -> Text
-      applyFirst f t = case Text.uncons t of
-        Just (c, ts) -> Text.cons (f c) ts
-        Nothing -> t
-
-      fieldName = Text.pack $ selName @selector undefined
-      prefix = applyFirst Char.toLower $ Text.pack s
-      underscorePrefix = Text.concat ["_", prefix, "_"]
-      scopedKey =
-        case Text.stripPrefix prefix fieldName of
-          Just stripped -> applyFirst Char.toLower stripped
-          Nothing -> case Text.stripPrefix underscorePrefix fieldName of
-            Just stripped -> stripped
-            Nothing -> fieldName
-    in M1 <$> fromConfigG @inner (key /. fromText scopedKey) config
+  fromConfigWithConNameG s docs =
+    let name = selName @selector undefined
+    in At (fieldKey s name) (lookup name docs) $ M1 <$> fromConfigG @inner []
 
 instance (FromConfig inner, Typeable inner) => FromConfigG (Rec0 inner) where
-  fromConfigG key config = do
-    K1 <$> fetchFromConfig @inner key config
+  fromConfigG _docs = K1 <$> fetched @inner
 
 -- | Purely 'Generic's machinery, ignore...
 class IntoDefaultsG f where
@@ -446,22 +363,7 @@ instance (IntoDefaultsWithConNameG left, IntoDefaultsWithConNameG right) =>
 instance (IntoDefaultsG inner, Selector selector) =>
     IntoDefaultsWithConNameG (S1 selector inner) where
   intoDefaultsWithConNameG s key (M1 inner) =
-    let
-      applyFirst :: (Char -> Char) -> Text -> Text
-      applyFirst f t = case Text.uncons t of
-        Just (c, ts) -> Text.cons (f c) ts
-        Nothing -> t
-
-      fieldName = Text.pack $ selName @selector undefined
-      prefix = applyFirst Char.toLower $ Text.pack s
-      underscorePrefix = Text.concat ["_", prefix, "_"]
-      scopedKey =
-        case Text.stripPrefix prefix fieldName of
-          Just stripped -> applyFirst Char.toLower stripped
-          Nothing -> case Text.stripPrefix underscorePrefix fieldName of
-            Just stripped -> stripped
-            Nothing -> fieldName
-    in intoDefaultsG @inner (key /. fromText scopedKey) inner
+    intoDefaultsG @inner (key /. fieldKey s (selName @selector undefined)) inner
 
 instance (Typeable inner) => IntoDefaultsG (Rec0 inner) where
   intoDefaultsG key (K1 inner) = do

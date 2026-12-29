@@ -28,8 +28,7 @@ betterConfig = someConfig
 That means that when something fetched an `Int` from `"server.port"` it will use
 `theNewFetchFunction`.
 
-`theNewFetchFunction` must be of type `Key -> Config -> IO a` which is the same
-type as `fromConfig` from the `FromConfig` typeclass, more details about writing
+`theNewFetchFunction` must be of type `Key -> Config -> IO a`, more details about writing
 `FromConfig` instance can be found [here](/docs/writing-fromconfig).
 
 ## Technical details

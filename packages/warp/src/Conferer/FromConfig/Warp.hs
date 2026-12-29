@@ -126,7 +126,7 @@ deconstructSettingsToDefaults Settings{..} =
 newtype ForkSettings = ForkSettings (((forall a. IO a -> IO a) -> IO ()) -> IO ())
 
 instance FromConfig Settings where
-  fromConfig key originalConfig = do
+  fromConfig = opaque $ \key originalConfig -> do
     config <- addDefaultsAfterDeconstructingToDefaults deconstructSettingsToDefaults key originalConfig
     settingsPort <- fetchFromConfig (key /. "port") config
     settingsHost <- fetchFromConfig (key /. "host") config
