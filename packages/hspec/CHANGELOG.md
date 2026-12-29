@@ -9,6 +9,7 @@ and this project adheres to [PVP](https://pvp.haskell.org/).
 ### Changed
 
 * Update instances to the new `FromConfig`
+* Fixed that the default for `filterPredicate` was ignored
 
 ### Added
 

@@ -9,12 +9,10 @@
 {-# OPTIONS_GHC -fno-warn-orphans #-}
 {-# LANGUAGE TypeApplications #-}
 {-# LANGUAGE CPP #-}
+{-# LANGUAGE ApplicativeDo #-}
 module Conferer.FromConfig.Hedis where
 
 import Conferer.FromConfig
-#if MIN_VERSION_hedis(0,10,0)
-import Conferer.Config
-#endif
 
 import qualified Database.Redis as Redis
 import qualified Data.Text as Text
@@ -107,62 +105,45 @@ deconstructConnInfoToDefaults Redis.ConnInfo{..} =
 instance DefaultConfig Redis.ConnectInfo where
   configDef = Redis.defaultConnectInfo
 
-instance FromConfig Redis.ConnectInfo where
-  fromConfig = opaque $ \key originalConfig -> do
-    firstConfig <- addDefaultsAfterDeconstructingToDefaults deconstructConnInfoToDefaults key originalConfig
-
--- For hedis < 0.10.0 `Redis.parseConnectInfo` doesn't exist so in that case
--- we simply avoid reading the url directly from key, and instead we directly
--- act as if it wasn't present
 #if MIN_VERSION_hedis(0,10,0)
-    config <-
-      getKeyFromSources (key /. "url") firstConfig
-        >>= \case
-        FoundInSources connectionString i k -> do
-          case Redis.parseConnectInfo $ Text.unpack connectionString of
-            Right Redis.ConnInfo{..} -> do
-#if MIN_VERSION_hedis(0,16,0)
-              let (connectHost, connectPort) = deconstructConnectAddr connectAddr
+-- | Get the defaults for the keys that can be part of a url
+deconstructUrlToDefaults :: Redis.ConnectInfo -> [(Key, Dynamic)]
+deconstructUrlToDefaults connectInfo =
+  filter ((`elem` ["host", "port", "auth", "database", "username"]) . fst) $
+    deconstructConnInfoToDefaults connectInfo
 #endif
-              return $
-                firstConfig
-                & addDefaults
-                    [ (key /. "host", toDyn connectHost)
-                    , (key /. "port", toDyn connectPort)
-                    , (key /. "auth", toDyn connectAuth)
-                    , (key /. "database", toDyn connectDatabase)
-#if MIN_VERSION_hedis(0,16,0)
-                    , (key /. "username", toDyn connectUsername)
-#endif
-                    ]
-            Left _e ->
-              throwConfigParsingError @Redis.ConnectInfo k connectionString i originalConfig
-        _ -> do
-          return firstConfig
-#else
-    config <- return firstConfig
-#endif
-#if MIN_VERSION_hedis(0,16,0)
-    connectAddr <- constructConnectAddr
-      <$> fetchFromConfig (key /. "host") config
-      <*> fetchFromConfig (key /. "port") config
-#else
-    connectHost <- fetchFromConfig (key /. "host") config
-    connectPort <- fetchFromConfig (key /. "port") config
-#endif
-    connectAuth <- fetchFromConfig (key /. "auth") config
-    connectDatabase <- fetchFromConfig (key /. "database") config
 
-    connectMaxConnections <- fetchFromConfig (key /. "maxConnections") config
-    NotUserConfigurable connectMaxIdleTime <- fetchFromConfig (key /. "maxIdleTime") config
-    connectTimeout <- fmap unwrapNotConfigurable <$> fetchFromConfig (key /. "timeout") config
+instance FromConfig Redis.ConnectInfo where
+  fromConfig =
+    withDefaults deconstructConnInfoToDefaults $
+-- For hedis < 0.10.0 `Redis.parseConnectInfo` doesn't exist so the url is not
+-- supported
+#if MIN_VERSION_hedis(0,10,0)
+    derivingFrom "url" "Url of the server, the other keys have priority over it"
+      (either (const Nothing) Just . Redis.parseConnectInfo . Text.unpack)
+      deconstructUrlToDefaults $
+#endif
+    do
+#if MIN_VERSION_hedis(0,16,0)
+      connectAddr <- constructConnectAddr
+        <$> field "host" "Host of the server"
+        <*> field "port" "Port of the server, or path of a unix socket"
+#else
+      connectHost <- field "host" "Host of the server"
+      connectPort <- field "port" "Port of the server, or path of a unix socket"
+#endif
+      connectAuth <- secretField "auth" "Password of the server"
+      connectDatabase <- field "database" "Index of the database to use"
+      connectMaxConnections <- field "maxConnections" "Maximum number of connections to keep open"
+      connectMaxIdleTime <- internalField "maxIdleTime"
+      connectTimeout <- internalField "timeout"
 #if MIN_VERSION_hedis(0,10,2)
-    connectTLSParams <- fmap unwrapNotConfigurable <$> fetchFromConfig (key /. "tlsParams") config
+      connectTLSParams <- internalField "tlsParams"
 #endif
 #if MIN_VERSION_hedis(0,16,0)
-    connectUsername <- fetchFromConfig (key /. "username") config
-    connectNumStripes <- fetchFromConfig (key /. "numStripes") config
-    NotUserConfigurable connectHooks <- fetchFromConfig (key /. "hooks") config
-    connectPoolLabel <- fetchFromConfig (key /. "poolLabel") config
+      connectUsername <- field "username" "Name of the user"
+      connectNumStripes <- field "numStripes" "Number of stripes of the connection pool"
+      connectHooks <- internalField "hooks"
+      connectPoolLabel <- field "poolLabel" "Label of the connection pool"
 #endif
-    pure Redis.ConnInfo{..}
+      pure Redis.ConnInfo{..}

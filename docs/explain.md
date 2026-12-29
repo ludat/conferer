@@ -19,7 +19,8 @@ main = do
 Anything else runs the program as usual. If your program already has commands with those names use
 the functions from `Conferer.Explain`.
 
-The values that come from sources are never shown, since they may be secrets. The defaults are.
+The values that come from sources are never shown, since they may be secrets. The defaults are, unless
+the key uses `secretField`.
 
 ## Keys outside of the main type
 

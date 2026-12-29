@@ -11,10 +11,12 @@
 {-# LANGUAGE CPP #-}
 {-# LANGUAGE StandaloneDeriving #-}
 {-# LANGUAGE DerivingVia #-}
+{-# LANGUAGE ApplicativeDo #-}
 module Conferer.FromConfig.Warp where
 
 import qualified Data.Text as Text
 import Data.Dynamic
+import Data.String (fromString)
 
 import Conferer.FromConfig
 
@@ -22,10 +24,10 @@ import Network.Wai.Handler.Warp
 import Network.Wai.Handler.Warp.Internal
 
 instance FromConfig HostPreference where
-  fromConfig = fetchFromConfigByIsString
+  fromConfig = fetchFromConfigShownWith show (Just . fromString . Text.unpack)
 
 instance FromConfig ProxyProtocol where
-  fromConfig = fetchFromConfigWith $
+  fromConfig = fetchFromConfigShownWith showProxyProtocol $
     (\case
       "proxyprotocolnone" -> Just ProxyProtocolNone
       "none" -> Just ProxyProtocolNone
@@ -35,6 +37,11 @@ instance FromConfig ProxyProtocol where
       "optional" -> Just ProxyProtocolOptional
       _ -> Nothing
     ) . Text.toLower
+    where
+      showProxyProtocol = \case
+        ProxyProtocolNone -> "none"
+        ProxyProtocolRequired -> "required"
+        ProxyProtocolOptional -> "optional"
 
 #if MIN_VERSION_warp(3,4,11)
 deriving via (NotUserConfigurable Counter) instance FromConfig Counter
@@ -126,78 +133,84 @@ deconstructSettingsToDefaults Settings{..} =
 newtype ForkSettings = ForkSettings (((forall a. IO a -> IO a) -> IO ()) -> IO ())
 
 instance FromConfig Settings where
-  fromConfig = opaque $ \key originalConfig -> do
-    config <- addDefaultsAfterDeconstructingToDefaults deconstructSettingsToDefaults key originalConfig
-    settingsPort <- fetchFromConfig (key /. "port") config
-    settingsHost <- fetchFromConfig (key /. "host") config
-    NotUserConfigurable settingsOnException <- fetchFromConfig (key /. "onException") config
-    NotUserConfigurable settingsOnExceptionResponse <- fetchFromConfig (key /. "onExceptionResponse") config
-    NotUserConfigurable settingsOnOpen <- fetchFromConfig (key /. "onOpen") config
-    NotUserConfigurable settingsOnClose <- fetchFromConfig (key /. "onClose") config
-    settingsTimeout <- fetchFromConfig (key /. "timeout") config
-    NotUserConfigurable settingsManager <- fetchFromConfig (key /. "manager") config
-    settingsFdCacheDuration <- fetchFromConfig (key /. "fdCacheDuration") config
-    settingsFileInfoCacheDuration <- fetchFromConfig (key /. "fileInfoCacheDuration") config
-    NotUserConfigurable settingsBeforeMainLoop <- fetchFromConfig (key /. "beforeMainLoop") config
+  fromConfig = withDefaults deconstructSettingsToDefaults $ do
+    settingsPort <- field "port" "Port to listen on"
+    settingsHost <- field "host" "Which host to bind, it can be a hostname or: *, *4, !4, *6, !6"
+    settingsOnException <- internalField "onException"
+    settingsOnExceptionResponse <- internalField "onExceptionResponse"
+    settingsOnOpen <- internalField "onOpen"
+    settingsOnClose <- internalField "onClose"
+    settingsTimeout <- field "timeout" "Timeout value in seconds"
+    settingsManager <- internalField "manager"
+    settingsFdCacheDuration <- field "fdCacheDuration" "Cache duration of file descriptors in seconds, 0 to disable it"
+    settingsFileInfoCacheDuration <- field "fileInfoCacheDuration" "Cache duration of file information in seconds, 0 to disable it"
+    settingsBeforeMainLoop <- internalField "beforeMainLoop"
 #if MIN_VERSION_warp(3,0,4)
-    NotUserConfigurable (ForkSettings settingsFork) <- fetchFromConfig (key /. "fork") config
+    forkSettings <- internalField "fork"
 #endif
 #if MIN_VERSION_warp(3,3,23)
-    NotUserConfigurable settingsAccept <- fetchFromConfig (key /. "accept") config
+    settingsAccept <- internalField "accept"
 #endif
 #if MIN_VERSION_warp(2,0,3)
-    settingsNoParsePath <- fetchFromConfig (key /. "noParsePath") config
+    settingsNoParsePath <- field "noParsePath" "Perform no parsing on the raw path, useful for writing http proxies"
 #endif
 #if MIN_VERSION_warp(3,0,1)
-    NotUserConfigurable settingsInstallShutdownHandler <- fetchFromConfig (key /. "installShutdownHandler") config
+    settingsInstallShutdownHandler <- internalField "installShutdownHandler"
 #endif
 #if MIN_VERSION_warp(3,0,2)
-    settingsServerName <- fetchFromConfig (key /. "serverName") config
+    settingsServerName <- field "serverName" "Server name to use if the application does not set one"
 #endif
 #if MIN_VERSION_warp(3,0,3)
-    settingsMaximumBodyFlush <- fetchFromConfig (key /. "maximumBodyFlush") config
+    settingsMaximumBodyFlush <- field "maximumBodyFlush" "Maximum number of bytes to flush from an unconsumed request body"
 #endif
 #if MIN_VERSION_warp(3,0,5)
-    settingsProxyProtocol <- fetchFromConfig (key /. "proxyProtocol") config
+    settingsProxyProtocol <- field "proxyProtocol" "Usage of the PROXY protocol: none, required or optional"
 #endif
 #if MIN_VERSION_warp(3,1,2)
-    settingsSlowlorisSize <- fetchFromConfig (key /. "slowlorisSize") config
+    settingsSlowlorisSize <- field "slowlorisSize" "Size of bytes read to prevent Slowloris attacks"
 #endif
 #if MIN_VERSION_warp(3,1,7)
-    settingsHTTP2Enabled <- fetchFromConfig (key /. "http2Enabled") config
+    settingsHTTP2Enabled <- field "http2Enabled" "Whether to enable HTTP2"
 #endif
 #if MIN_VERSION_warp(3,1,10)
-    NotUserConfigurable settingsLogger <- fetchFromConfig (key /. "logger") config
+    settingsLogger <- internalField "logger"
 #endif
 #if MIN_VERSION_warp(3,2,7)
-    NotUserConfigurable settingsServerPushLogger <- fetchFromConfig (key /. "serverPushLogger") config
+    settingsServerPushLogger <- internalField "serverPushLogger"
 #endif
 #if MIN_VERSION_warp(3,2,8)
-    settingsGracefulShutdownTimeout <- fetchFromConfig (key /. "gracefulShutdownTimeout") config
+    settingsGracefulShutdownTimeout <- field "gracefulShutdownTimeout" "Limit in seconds to wait for a graceful shutdown"
 #endif
 #if MIN_VERSION_warp(3,3,5)
-    settingsGracefulCloseTimeout1 <- fetchFromConfig (key /. "gracefulCloseTimeout1") config
-    settingsGracefulCloseTimeout2 <- fetchFromConfig (key /. "gracefulCloseTimeout2") config
+    settingsGracefulCloseTimeout1 <- field "gracefulCloseTimeout1" "Limit in milliseconds to wait for FIN on HTTP/1.x, 0 to close immediately"
+    settingsGracefulCloseTimeout2 <- field "gracefulCloseTimeout2" "Limit in milliseconds to wait for FIN on HTTP/2, 0 to close immediately"
 #endif
 #if MIN_VERSION_warp(3,3,8)
-    settingsMaxTotalHeaderLength <- fetchFromConfig (key /. "maxTotalHeaderLength") config
+    settingsMaxTotalHeaderLength <- field "maxTotalHeaderLength" "Maximum size of the headers when using HTTP/1.x"
 #endif
 #if MIN_VERSION_warp(3,3,11)
-    settingsAltSvc <- fetchFromConfig (key /. "altSvc") config
+    settingsAltSvc <- field "altSvc" "Value for the header Alt-Svc (Alternative Services)"
 #endif
 #if MIN_VERSION_warp(3,3,22)
-    settingsMaxBuilderResponseBufferSize <- fetchFromConfig (key /. "maxBuilderResponseBufferSize") config
+    settingsMaxBuilderResponseBufferSize <- field "maxBuilderResponseBufferSize" "Maximum size of the buffer for builder responses"
 #endif
 #if MIN_VERSION_warp(3,4,11)
-    settingsConnectionCounter <- fetchFromConfig (key /. "connectionCounter") config
+    settingsConnectionCounter <- internalField "connectionCounter"
 #endif
 #if MIN_VERSION_warp(3,4,13)
-    NotUserConfigurable settingsServerState <- fetchFromConfig (key /. "serverState") config
+    settingsServerState <- internalField "serverState"
 #endif
 #if MIN_VERSION_warp(3,4,16)
-    NotUserConfigurable settingsOnConnectionException <- fetchFromConfig (key /. "onConnectionException") config
+    settingsOnConnectionException <- internalField "onConnectionException"
 #endif
 #if MIN_VERSION_warp(3,4,21)
-    settingsUnsafeClose <- fetchFromConfig (key /. "unsafeClose") config
+    settingsUnsafeClose <- field "unsafeClose" "Close connections skipping the IO manager, only safe if nothing uses the socket after that"
 #endif
-    return Settings{..}
+    pure Settings
+      {
+#if MIN_VERSION_warp(3,0,4)
+        settingsFork = case forkSettings of ForkSettings f -> f
+      ,
+#endif
+        ..
+      }

@@ -147,6 +147,26 @@ oneOf = OneOf
 opaque :: Typeable a => (Key -> Config -> IO a) -> Fetch a
 opaque = Opaque id
 
+-- | Never show the defaults to the user, because they may be secrets
+hideDefaults :: Fetch a -> Fetch a
+hideDefaults = \case
+  Pure a -> Pure a
+  Ap f a -> Ap (hideDefaults f) (hideDefaults a)
+  Value out _ parse -> Value out Nothing parse
+  Internal out -> Internal out
+  At key description inner -> At key description $ hideDefaults inner
+  Typed out inner -> Typed out $ hideDefaults inner
+  WithDefaults out split inner -> WithDefaults out split $ hideDefaults inner
+  FallbackDefaults defaults inner -> FallbackDefaults defaults $ hideDefaults inner
+  Deriving key source split inner ->
+    Deriving key (hideDefaults source) split (hideDefaults inner)
+  Optional out inner -> Optional out $ hideDefaults inner
+  Require out inner -> Require out $ hideDefaults inner
+  ListOf out inner -> ListOf out $ hideDefaults inner
+  WithEntries out inner -> WithEntries out $ hideDefaults inner
+  OneOf key options -> OneOf key $ fmap (fmap hideDefaults) options
+  Opaque out action -> Opaque out action
+
 -- * Describing
 
 

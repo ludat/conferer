@@ -8,7 +8,8 @@ and this project adheres to [PVP](https://pvp.haskell.org/).
 
 ### Changed
 
-* Update instance to the new `FromConfig`
+* Update instance to the new `FromConfig`, so its keys can be explained
+* Fixed that the defaults for `timeout` and `tlsParams` were ignored
 * Improved errors when parsing the url
 * Support hedis >= 0.16: `connectAddr` is built from the same `host` and `port`
   keys as before (`port` can still be a unix socket path), and the new fields

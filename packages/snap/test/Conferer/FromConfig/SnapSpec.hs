@@ -8,6 +8,7 @@ import Conferer.Test
 import Conferer.FromConfig.Snap ()
 import Snap.Http.Server.Config
 import Snap.Internal.Core
+import Data.Maybe (isJust)
 
 spec :: Spec
 spec = do
@@ -45,3 +46,9 @@ spec = do
       getOther fetchedValue
         `shouldBe` Just 55
 
+  describe "fetching a snap configuration with an error handler" $ do
+    it "keeps it" $ do
+      config <- configWith [] []
+      fetchedValue <- fetchKey @(Config Snap ()) config "snap"
+        $ setErrorHandler (const $ return ()) (configDef :: Config Snap ())
+      isJust (getErrorHandler fetchedValue) `shouldBe` True

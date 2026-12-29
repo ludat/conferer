@@ -51,6 +51,7 @@ There is no `Monad` instance because the keys must be known without reading any 
 
 * `derivingFrom` when a key has the defaults for others, like a `url` for the `host` and `port`
 * `oneOf` when a key decides which other keys are needed
+* `secretField` instead of `field` when the default may be a secret, so it's never shown
 * `opaque` for anything else, but conferer won't know which keys it uses
 
 ## Optional values

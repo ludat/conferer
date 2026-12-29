@@ -20,3 +20,8 @@ spec = do
       config <- configWith [] []
       _ <- fetchKey @Hspec.Config config "hspec" configDef
       return ()
+    it "keeps the filter predicate" $ do
+      config <- configWith [] []
+      fetched <- fetchKey @Hspec.Config config "hspec" $
+        configDef { Hspec.configFilterPredicate = Just $ const True }
+      fmap ($ (["a"], "b")) (Hspec.configFilterPredicate fetched) `shouldBe` Just True

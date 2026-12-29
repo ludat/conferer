@@ -73,8 +73,8 @@ desconstructSnapConfigToDefaults Snap.Config{..} =
   , ("verbose", toDyn verbose)
   , ("unixSocket", toDyn unixsocket)
   , ("unixSocketAccessMode", toDyn unixaccessmode)
-  , ("errorHandler", toDyn errorHandler)
-  , ("startupHook", toDyn startupHook)
+  , ("errorHandler", toDyn $ NotUserConfigurable <$> errorHandler)
+  , ("startupHook", toDyn $ NotUserConfigurable <$> startupHook)
   , ("other", toDyn other)
   ]
 

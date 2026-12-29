@@ -200,3 +200,11 @@ spec = do
       result <- run @Storage [("type", "ftp")]
       problems result `shouldBe`
         [InvalidProblem $ configParsingError @Text "type" "ftp" 0 emptyConfig]
+
+  describe "secretField" $ do
+    it "doesn't have the default on the origin" $ do
+      config <- configWith []
+      result <- runFetch "" (config & addDefault @Text "password" "1234") $
+        secretField @(Maybe Text) "password" "Password"
+      resultValue result `shouldBe` Right (Just "1234")
+      origins result `shouldBe` [("password", FromDefault Nothing)]

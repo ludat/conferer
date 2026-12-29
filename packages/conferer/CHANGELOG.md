@@ -24,7 +24,7 @@ and this project adheres to [PVP](https://pvp.haskell.org/).
 * Added `Fetch`, a description of what has to be read to build a value. `describeKeys` lists its
   keys without needing a `Config` and `runFetch` reads them, returning every problem and where each
   value came from
-* Added `field`, `internalField`, `withDefaults`, `derivingFrom`, `oneOf` and `opaque` to write
+* Added `field`, `fieldWithDefault`, `secretField`, `internalField`, `withDefaults`, `derivingFrom`, `oneOf` and `opaque` to write
   `FromConfig` instances
 * Added `fieldDocs` to `FromConfig` to describe the fields of a record. Using a field that doesn't
   exist is a compile error

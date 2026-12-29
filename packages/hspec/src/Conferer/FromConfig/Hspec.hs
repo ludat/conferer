@@ -111,7 +111,7 @@ desconstructHspecConfigToDefaults Hspec.Config{..} =
   , ("formatter", toDyn configFormatter)
 #endif
   , ("rerunAllOnSuccess", toDyn configRerunAllOnSuccess)
-  , ("filterPredicate", toDyn $ NotUserConfigurable configFilterPredicate)
+  , ("filterPredicate", toDyn $ NotUserConfigurable <$> configFilterPredicate)
 #if !MIN_VERSION_hspec_core(2,8,0)
   , ("outputFile", toDyn configOutputFile)
 #endif

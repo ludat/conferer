@@ -96,6 +96,10 @@ fetched = Typed id fromConfig
 field :: forall a. (FromConfig a, Typeable a) => Key -> Text -> Fetch a
 field key description = At key (Just description) fetched
 
+-- | Same as 'field' but its default is never shown to the user
+secretField :: forall a. (FromConfig a, Typeable a) => Key -> Text -> Fetch a
+secretField key description = hideDefaults $ field key description
+
 -- | Same as 'field' but with a default, the ones in the 'Config' are preferred
 fieldWithDefault :: forall a. (FromConfig a, Typeable a) => Key -> Text -> a -> Fetch a
 fieldWithDefault key description value =
