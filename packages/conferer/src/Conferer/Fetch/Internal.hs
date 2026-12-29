@@ -18,7 +18,10 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE AllowAmbiguousTypes #-}
 {-# LANGUAGE CPP #-}
-module Conferer.Fetch.Internal where
+module Conferer.Fetch.Internal
+  ( module Conferer.Fetch.Internal
+  , module Conferer.Fetch.Internal.Types
+  ) where
 
 import Control.Exception
 import Data.Bifunctor (first)
@@ -34,6 +37,7 @@ import Data.Typeable
 
 import Conferer.Config.Internal
 import Conferer.Config.Internal.Types
+import Conferer.Fetch.Internal.Types
 import Conferer.FromConfig.Internal.Types
 import Conferer.Key
 
@@ -64,11 +68,15 @@ data Fetch a where
   Typed :: Typeable b => (b -> a) -> ~(Fetch b) -> Fetch a
   -- | Split the default for the whole value into defaults for its parts
   WithDefaults :: Typeable b => (b -> a) -> (b -> [(Key, Dynamic)]) -> ~(Fetch b) -> Fetch a
+  -- | Provide defaults that are only used if there are no others
+  FallbackDefaults :: [(Key, Dynamic)] -> ~(Fetch a) -> Fetch a
   -- | Use the value of a key to calculate defaults for the inner 'Fetch'
   Deriving :: Key -> ~(Fetch (Maybe b)) -> (b -> [(Key, Dynamic)]) -> ~(Fetch a) -> Fetch a
   Optional :: Typeable b => (Maybe b -> a) -> ~(Fetch b) -> Fetch a
   Require :: Typeable b => (b -> a) -> ~(Fetch (Maybe b)) -> Fetch a
   ListOf :: Typeable b => ([b] -> a) -> ~(Fetch b) -> Fetch a
+  -- | Give access to where the values came from
+  WithEntries :: ([Entry] -> b -> a) -> ~(Fetch b) -> Fetch a
   -- | Choose a 'Fetch' using the value of a key
   OneOf :: Key -> [(Text, Fetch a)] -> Fetch a
   Opaque :: Typeable b => (b -> a) -> (Key -> Config -> IO b) -> Fetch a
@@ -82,10 +90,12 @@ instance Functor Fetch where
     At key description inner -> At key description (fmap f inner)
     Typed out inner -> Typed (f . out) inner
     WithDefaults out split inner -> WithDefaults (f . out) split inner
+    FallbackDefaults defaults inner -> FallbackDefaults defaults (fmap f inner)
     Deriving key source split inner -> Deriving key source split (fmap f inner)
     Optional out inner -> Optional (f . out) inner
     Require out inner -> Require (f . out) inner
     ListOf out inner -> ListOf (f . out) inner
+    WithEntries out inner -> WithEntries (\entries -> f . out entries) inner
     OneOf key options -> OneOf key (fmap (fmap (fmap f)) options)
     Opaque out action -> Opaque (f . out) action
 
@@ -139,28 +149,6 @@ opaque = Opaque id
 
 -- * Describing
 
--- | What's known about a 'Key' without looking at any 'Config'
-data Schema = Schema
-  { schemaKey :: Key
-  , schemaType :: TypeRep
-  , schemaDescription :: Maybe Text
-  , schemaKind :: SchemaKind
-  , schemaOptional :: Bool
-  , schemaOnlyIf :: Maybe (Key, Text)
-  -- ^ This key is only used when that other key has that value
-  , schemaChildren :: ~[Schema]
-  -- ^ Lazy since it's infinite for recursive types
-  }
-
--- | The way a 'Key' is used
-data SchemaKind
-  = SingleValue
-  | Group
-  | List
-  | Choice [Text]
-  | Unknown
-  -- ^ It uses 'opaque', so there may be more keys that we can't see
-  deriving (Show, Eq)
 
 -- | List the keys that a 'Fetch' may use when it's run on some 'Key'
 describeKeys :: Key -> Fetch a -> [Schema]
@@ -193,6 +181,7 @@ describeKeys = go Nothing
             [leaf description key (typeRep (Proxy @b)) Group $ go Nothing key inner]
         | otherwise -> go description key inner
       WithDefaults _ _ inner -> go description key inner
+      FallbackDefaults _ inner -> go description key inner
       Deriving _ source _ inner -> go Nothing key source ++ go Nothing key inner
       Optional _ inner ->
         (\schema -> schema { schemaOptional = True }) <$> go description key inner
@@ -201,6 +190,7 @@ describeKeys = go Nothing
         [ leaf description key (typeRep (Proxy @[b])) List $
             go Nothing (key /. "prototype") inner
         ]
+      WithEntries _ inner -> go description key inner
       OneOf k options ->
         leaf description (key /. k) (typeRep (Proxy @Text)) (Choice $ fmap fst options) []
         : concatMap
@@ -228,32 +218,12 @@ isGroup = \case
   Ap _ _ -> True
   At {} -> True
   Deriving {} -> True
+  WithEntries _ inner -> isGroup inner
+  FallbackDefaults _ inner -> isGroup inner
   OneOf _ _ -> True
 
 -- * Running
 
--- | Where did the value for a 'Key' come from
-data Origin
-  = FromSource Int Key
-  -- ^ Index of the source and the key that was actually found, which may be a
-  -- different one because of key mappings
-  | FromDefault (Maybe Text)
-  | DerivedFrom Key
-  | Unset
-  -- ^ There is no value but that's ok
-  | Missing
-  | Invalid Int Key
-  | NotApplicable
-  -- ^ Part of a 'oneOf' option that wasn't chosen
-  | ReadByOpaque
-  deriving (Show, Eq)
-
--- | Record of a 'Key' that was read while running a 'Fetch'
-data Entry = Entry
-  { entryKey :: Key
-  , entryType :: TypeRep
-  , entryOrigin :: Origin
-  } deriving (Show, Eq)
 
 -- | Reasons why a value couldn't be fetched
 data Problem
@@ -331,6 +301,13 @@ runFetch = go []
               _ -> config
         in fmap out <$> go derived key innerConfig inner
 
+      FallbackDefaults defaults inner ->
+        let fallback = emptyConfig & addDefaults (first (key /.) <$> defaults)
+        in go derived key
+            config { configDefaults =
+              Map.unionWith (++) (configDefaults config) (configDefaults fallback) }
+            inner
+
       Deriving sourceKey source split inner -> do
         sourceResult <- go derived key config source
         let
@@ -371,6 +348,10 @@ runFetch = go []
           Left problems -> Left problems
 
       ListOf out inner -> fmap out <$> runList derived key config inner
+
+      WithEntries out inner -> do
+        Result entries value <- go derived key config inner
+        return $ Result entries $ out entries <$> value
 
       OneOf k options -> do
         let choiceKey = key /. k
@@ -568,6 +549,8 @@ alwaysEnds = \case
   Opaque _ _ -> True
   Typed _ inner -> alwaysEnds inner
   WithDefaults _ _ inner -> alwaysEnds inner
+  WithEntries _ inner -> alwaysEnds inner
+  FallbackDefaults _ inner -> alwaysEnds inner
   _ -> False
 
 -- | The 'Schema' and its children, but without going inside of the ones that

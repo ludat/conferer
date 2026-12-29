@@ -22,6 +22,13 @@ module Conferer
   , fetch
   , fetch'
   , asTopLevel
+  -- * Explaining the configuration to the user
+  , fetchOrExplain
+  , ConfigKey
+  , configKey
+  , declare
+  , declareSubtree
+  , fetchDeclared
   , fetchKey
   , fetchFromConfig
   , safeFetchKey
@@ -50,7 +57,9 @@ import Control.Exception
 import System.Exit (exitFailure)
 import System.IO (hPutStrLn, stderr)
 import Conferer.Fetch.Internal
-import Conferer.Source.Files (configFileKey)
+import Conferer.Source.Creator
+import Conferer.ConfigKey
+import Conferer.Explain (fetchOrExplain)
 
 -- | Use the 'FromConfig' instance to get a value of type @a@ from the config
 --   using some default fallback. The most common use for this is creating a custom

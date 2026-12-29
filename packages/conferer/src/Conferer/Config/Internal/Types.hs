@@ -15,6 +15,7 @@ module Conferer.Config.Internal.Types where
 
 import Data.Map (Map)
 import Conferer.Key (Key)
+import Conferer.Fetch.Internal.Types (Entry, Schema)
 import Data.Dynamic ( Dynamic )
 import Conferer.Source.Internal (Source)
 import Data.Text (Text)
@@ -30,6 +31,8 @@ data Config =
   { configSources :: [Source]
   , configDefaults :: Map Key [Dynamic]
   , configKeyMappings :: [(Key, Key)]
+  , configDeclarations :: [Declaration]
+  -- ^ Keys used by something other than the main type of the program
   }
 
 instance Show Config where
@@ -92,7 +95,13 @@ deriving instance
     )
   => Show (KeyLookupResult lookupTarget)
 
--- | The type for creating a source given a 'Config', some sources require a
--- certain configuration to be initialized (for example: the redis source
--- needs connection info to connect to the server)
-type SourceCreator = Config -> IO Source
+-- | Keys that are used outside of the main type of the program, so there is no
+-- other way of knowing about them.
+data Declaration = Declaration
+  { declarationSchemas :: ~[Schema]
+  , declarationEntries :: Config -> IO [Entry]
+  -- ^ Where the values for these keys come from
+  , declarationSourceIndex :: Maybe Int
+  -- ^ When it was used to create a 'Source' this is the index of that 'Source',
+  -- which only sees the values of the ones before it.
+  }

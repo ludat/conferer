@@ -141,3 +141,7 @@ unconsKey :: Key -> Maybe (Text, Key)
 unconsKey (Key []) = Nothing
 unconsKey (Key (k:ks)) = Just (unKeyFragment k, Key ks)
 
+
+-- | Show a key the way users write it
+showKey :: Key -> String
+showKey = Text.unpack . Text.intercalate "." . rawKeyComponents

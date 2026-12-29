@@ -96,6 +96,11 @@ fetched = Typed id fromConfig
 field :: forall a. (FromConfig a, Typeable a) => Key -> Text -> Fetch a
 field key description = At key (Just description) fetched
 
+-- | Same as 'field' but with a default, the ones in the 'Config' are preferred
+fieldWithDefault :: forall a. (FromConfig a, Typeable a) => Key -> Text -> a -> Fetch a
+fieldWithDefault key description value =
+  FallbackDefaults [(key, toDyn value)] $ field key description
+
 -- | Read some key (relative to the current one) that can only be set by the
 -- programmer
 internalField :: forall a. Typeable a => Key -> Fetch a

@@ -51,7 +51,7 @@ instance IsSource CLIArgsSource where
 
 -- | Create a 'SourceCreator' using 'fromEnv'
 fromConfig :: SourceCreator
-fromConfig = \_config ->
+fromConfig = pure
   fromEnv
 
 -- | Create a 'Source' using 'fromArgs' but using real cli args

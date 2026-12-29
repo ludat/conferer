@@ -55,18 +55,17 @@ instance IsSource PropertiesFileSource where
     ]
 
 
--- | Create a 'SourceCreator' using 'getFilePathFromEnv' to get the path to file
+-- | Create a 'SourceCreator' using 'fileFromEnv' to get the path to file
 -- and 'fromFilePath'
 fromConfig :: Key -> SourceCreator
-fromConfig key config = do
-  filePath <- getFilePathFromEnv key "properties" config
-  fromFilePath' filePath
+fromConfig key =
+  (>>= fromFilePath') <$> fileFromEnv key "properties"
 
 -- | Create a 'SourceCreator' reading the file and using that as a properties file, but
 -- if the file doesn't exist do nothing.
 fromFilePath :: FilePath -> SourceCreator
-fromFilePath filepath _config =
-  fromFilePath' filepath
+fromFilePath filepath =
+  pure $ fromFilePath' filepath
 
 -- | Create a 'Source' reading the file and using that as a properties file, but
 -- if the file doesn't exist do nothing.

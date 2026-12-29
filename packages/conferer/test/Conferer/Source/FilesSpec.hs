@@ -8,15 +8,17 @@ import Test.Hspec
 
 import Conferer.Config
 import Conferer.Source.Files
+import Conferer.FromConfig (resultValue, runFetch)
 import qualified Conferer.Source.Test as Test
 
 spec :: Spec
 spec = do
-  describe "getFilePathFromEnv" $ do
+  describe "fileFromEnv" $ do
     let
       path keys = do
         config <- emptyConfig & addSource (Test.fromConfig keys)
-        getFilePathFromEnv configFileKey "properties" config
+        result <- runFetch "" config $ fileFromEnv configFileKey "properties"
+        either (fail . show) id $ resultValue result
       withFile action = do
         dir <- getTemporaryDirectory
         let file = dir </> "conferer-files-spec.properties"
@@ -28,12 +30,6 @@ spec = do
     it "uses the environment for the default file" $ do
       path [("conferer.env", "production" :: Text)]
         `shouldReturn` "config" </> "production.properties"
-
-    it "supports the deprecated name" $ do
-      path [("env", "production")] `shouldReturn` "config" </> "production.properties"
-
-    it "prefers the new name over the deprecated one" $ do
-      path [("env", "a"), ("conferer.env", "b")] `shouldReturn` "config" </> "b.properties"
 
     it "uses the requested file" $ withFile $ \file -> do
       path [("conferer.config.file", pack file)] `shouldReturn` file

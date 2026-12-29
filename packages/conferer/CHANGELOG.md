@@ -29,6 +29,10 @@ and this project adheres to [PVP](https://pvp.haskell.org/).
 * Added `fieldDocs` to `FromConfig` to describe the fields of a record. Using a field that doesn't
   exist is a compile error
 * Added `fetchResult`, like `fetchFromConfig` but it returns every problem instead of throwing
+* Added `fetchOrExplain`, same as `fetch` but the user can run the program with `explain`,
+  `explain some.key` or `check` to know which keys there are and where their values come from
+* Added `declare`, `declareSubtree` and `fetchDeclared` for keys used outside of the main type
+* Added `lint` to find undocumented or duplicated keys on tests
 
 ### Removed
 
@@ -40,6 +44,10 @@ and this project adheres to [PVP](https://pvp.haskell.org/).
 * **Breaking** `fromConfig` is now a `Fetch a` instead of a `Key -> Config -> IO a`. Instances that
   use `Generic` or `fetchFromConfigWith` don't change, for the rest wrap the old function using
   `opaque`
+* **Breaking** `SourceCreator` is now a `Fetch (IO Source)`, so the keys that configure sources can
+  be explained as well. For the ones that ignore the config use `pure` and for the rest wrap the old
+  function using `opaqueSource`
+* **Breaking** Replaced `getFilePathFromEnv` with `fileFromEnv`
 * **Breaking** `fetchFromConfigWith`, `fetchFromConfigByRead` and `fetchFromConfigByIsString` return
   a `Fetch`
 * **Breaking** The keys that configure conferer are now inside of `conferer`: `env` is

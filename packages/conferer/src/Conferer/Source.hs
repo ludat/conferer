@@ -10,9 +10,10 @@ module Conferer.Source
   ( Source(..)
   , IsSource(..)
   , SourceCreator
+  , opaqueSource
   , module Conferer.Key
   ) where
 
 import Conferer.Key
-import Conferer.Config.Internal.Types
+import Conferer.Source.Creator (SourceCreator, opaqueSource)
 import Conferer.Source.Internal

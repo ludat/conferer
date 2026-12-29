@@ -36,8 +36,8 @@ instance IsSource TestSource where
 
 -- | Create a 'SourceCreator' from a list of associations
 fromConfig :: [(Key, Text)] -> SourceCreator
-fromConfig configMap _config =
-  return $ fromAssociations configMap
+fromConfig configMap =
+  pure . return $ fromAssociations configMap
 
 -- | Create a 'Source' from a 'Map'
 fromMap :: Map Key Text -> Source

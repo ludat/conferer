@@ -24,6 +24,7 @@ module Conferer.Key
   , mkKeyCharacter
   -- * Introspecting 'Key's
   , rawKeyComponents
+  , showKey
   , unconsKey
   ) where
 

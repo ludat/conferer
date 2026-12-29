@@ -6,6 +6,10 @@ and this project adheres to [PVP](https://pvp.haskell.org/).
 
 ## [Unreleased]
 
+### Changed
+
+* `fromConfig` and `fromFilePath` are now a `Fetch`, so their keys can be explained
+
 ### Added
 
 * More strict parser:

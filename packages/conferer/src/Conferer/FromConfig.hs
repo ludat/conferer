@@ -44,6 +44,7 @@ module Conferer.FromConfig
   , doc
   , fetched
   , field
+  , fieldWithDefault
   , internalField
   , withDefaults
   , derivingFrom

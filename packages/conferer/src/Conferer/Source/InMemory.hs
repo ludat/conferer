@@ -83,8 +83,8 @@ rawFromAssociations =
 
 -- | Create a 'SourceCreator' from a list of associations
 fromConfig :: ExplainNotFound -> ExplainSettedKey -> [(Key, Text)] -> SourceCreator
-fromConfig notFound setted configMap _config =
-  return $ fromAssociations notFound setted configMap
+fromConfig notFound setted configMap =
+  pure . return $ fromAssociations notFound setted configMap
 
 -- | Create a 'Source' from a 'Map'
 fromMap :: ExplainNotFound -> ExplainSettedKey -> Map Key Text -> Source
