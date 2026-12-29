@@ -19,6 +19,9 @@ spec = do
       ensureSingleConfigParsesTheRightThing @Bool "true" True
       ensureSingleConfigParsesTheRightThing @Bool "false" False
 
+      ensureSingleConfigParsesTheRightThing @Bool "1" True
+      ensureSingleConfigParsesTheRightThing @Bool "0" False
+
       context "parsing is case insensitive" $ do
         ensureSingleConfigParsesTheRightThing @Bool "faLSe" False
         ensureSingleConfigParsesTheRightThing @Bool "TRUE" True

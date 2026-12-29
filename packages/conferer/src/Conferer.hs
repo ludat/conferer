@@ -46,6 +46,7 @@ import Conferer.Config (Defaults)
 import Conferer.FromConfig.Internal.Types
 import Control.Exception
 import System.Exit (exitFailure)
+import System.IO (hPutStrLn, stderr)
 
 -- | Use the 'FromConfig' instance to get a value of type @a@ from the config
 --   using some default fallback. The most common use for this is creating a custom
@@ -69,10 +70,10 @@ asTopLevel :: IO a -> IO a
 asTopLevel action =
   action
      `catch` (\(e :: MissingRequiredKey) -> do
-       putStrLn $ displayException e
+       hPutStrLn stderr $ displayException e
        exitFailure)
      `catch` (\(e :: ConfigParsingError) -> do
-       putStrLn $ displayException e
+       hPutStrLn stderr $ displayException e
        exitFailure)
 
 -- | Same as 'fetch'' but you can specify a 'Key' instead of the root key which allows

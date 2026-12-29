@@ -284,7 +284,7 @@ parseBool text =
     "t" -> pure True
     "yes" -> pure True
     "y" -> pure True
-    "1" -> pure False
+    "1" -> pure True
     _ -> Nothing
 
 -- | Special type that's used internally to implement fromConfig
