@@ -350,9 +350,8 @@ parseValue = go ""
 -- | Create a 'SourceCreator' which uses files with @config/{env}.json@
 -- template and then uses 'fromFilePath'
 fromConfig :: Key -> SourceCreator
-fromConfig key config = do
-  fileToParse <- getFilePathFromEnv key "json" config
-  fromFilePath' fileToParse
+fromConfig key =
+  (>>= fromFilePath') <$> fileFromEnv key "json"
 
 -- | Create a 'SourceCreator' from a filepath
 --
@@ -360,8 +359,8 @@ fromConfig key config = do
 --
 -- If the file doesn't have valid json it will throw an error.
 fromFilePath :: FilePath -> SourceCreator
-fromFilePath fileToParse _config =
-  fromFilePath' fileToParse
+fromFilePath fileToParse =
+  pure $ fromFilePath' fileToParse
 
 -- | Create a 'Source' from a filepath
 --

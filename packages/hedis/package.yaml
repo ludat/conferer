@@ -23,3 +23,4 @@ tests:
     dependencies:
     - conferer-hedis
     - hspec
+    - tls

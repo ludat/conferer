@@ -10,6 +10,8 @@ import Data.Maybe (isJust, isNothing)
 #endif
 
 import Conferer
+import Conferer.Explain (lint)
+import Conferer.FromConfig
 import Conferer.Test
 import Conferer.FromConfig.Warp ()
 
@@ -72,3 +74,10 @@ spec = do
       fetchedValue <- fetchKey config "warp" configDef
       settingsUnsafeClose fetchedValue `shouldBe` True
 #endif
+  describe "explaining the keys" $ do
+    it "lists the ones that the user can configure, with a description" $ do
+      let schemas = describeKeys "" (fetched @Settings)
+          keys = schemaKey <$> (schemas >>= schemaChildren)
+      keys `shouldContain` ["port", "host", "timeout"]
+      keys `shouldNotContain` ["onOpen"]
+      lint schemas `shouldBe` []

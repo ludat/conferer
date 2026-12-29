@@ -24,7 +24,7 @@ instance Conferer.DefaultConfig AppConfig where
 main :: IO ()
 main = do
   config <- Conferer.mkConfig "awesomeapp"
-  appConfig <- Conferer.fetch config
+  appConfig <- Conferer.fetchOrExplain config
 
   putStrLn $ "Running on port: " ++ show (getPort $ appConfigServer appConfig)
   runSettings (appConfigServer appConfig) (application config)

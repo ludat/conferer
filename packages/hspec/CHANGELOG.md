@@ -7,6 +7,10 @@ and this project adheres to [PVP](https://pvp.haskell.org/).
 ## [Unreleased]
 ### Fixed
 ### Changed
+
+* Update instances to the new `FromConfig`, so its keys can be explained
+* Fixed that the default for `filterPredicate` was ignored
+
 ### Added
 
 ## [v1.1.1.0] 2024-01-08

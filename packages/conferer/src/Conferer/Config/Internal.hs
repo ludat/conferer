@@ -16,7 +16,7 @@
 {-# LANGUAGE CPP #-}
 module Conferer.Config.Internal where
 
-import Control.Monad (foldM, forM, msum)
+import Control.Monad (forM, msum)
 import Data.Dynamic
 import Data.List (sort, nub, union)
 import Data.Text (Text)
@@ -205,6 +205,7 @@ emptyConfig = Config
   { configSources = []
   , configDefaults = Map.empty
   , configKeyMappings = []
+  , configDeclarations = []
   }
 
 -- | This function adds some key mappings to a 'Config'
@@ -262,20 +263,6 @@ addDefault key value config =
   { configDefaults = Map.insertWith (++) key [toDyn value] $ configDefaults config
   }
 
--- | Instantiate a 'Source' using an 'SourceCreator' and a 'Config' and add
---   to the config
-addSource :: SourceCreator -> Config -> IO Config
-addSource mkSource config = do
-  newSource <- mkSource config
-  return $
-    config
-    { configSources = configSources config ++ [ newSource ]
-    }
-
--- | Instantiate several 'Source's using a 'SourceCreator's and a 'Config' and add
---   them to the config in the order defined by the list
-addSources :: [SourceCreator] -> Config -> IO Config
-addSources sources config = foldM (flip addSource) config sources
 
 -- orElse :: IO KeyLookupResult -> IO KeyLookupResult -> IO KeyLookupResult
 -- orElse getKey1 getKey2 = do

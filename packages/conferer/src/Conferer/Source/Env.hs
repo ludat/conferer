@@ -50,7 +50,7 @@ instance IsSource EnvSource where
 
 -- | Create a 'SourceCreator' using 'fromEnv'
 fromConfig :: Prefix -> SourceCreator
-fromConfig prefix _config = do
+fromConfig prefix = pure $
   fromEnv prefix
 
 -- | Create a 'Source' using the real environment

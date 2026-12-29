@@ -41,9 +41,7 @@ instance IsSource NamespacedSource where
 
 -- | Create a 'SourceCreator' from a prefix and another 'SourceCreator'
 fromConfig :: Key -> SourceCreator -> SourceCreator
-fromConfig scopeKey configCreator = \config -> do
-  innerSource <- configCreator config
-  return $ fromInner scopeKey innerSource
+fromConfig scopeKey = fmap (fmap (fromInner scopeKey))
 
 -- | Create a 'Source' from a prefix and another 'Source'
 fromInner :: Key -> Source -> Source

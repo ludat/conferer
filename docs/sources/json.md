@@ -8,8 +8,8 @@ title: Json source
 This source allows conferer to read configuration from json files.
 
 This uses the same facilities as the properties file to resolve the file name so it uses the
-`"env"` key to find out which file to use like `config/${env}.json`, so if it's set to
-production the file will be `config/production.json`. If no `env` key is set,
+`"conferer.env"` key to find out which file to use like `config/${env}.json`, so if it's set to
+production the file will be `config/production.json`. If no `conferer.env` key is set,
 `"development"` will be used.
 
 There is a bit of interpretation since conferer's values are not a one to one mapping to

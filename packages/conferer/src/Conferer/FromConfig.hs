@@ -7,7 +7,7 @@
 --
 -- Public API module providing FromConfig functionality
 module Conferer.FromConfig
-  ( FromConfig(fromConfig)
+  ( FromConfig(fromConfig, fieldDocs)
   , fetchFromConfig
   , DefaultConfig(configDef)
   , fetchFromConfigWithDefault
@@ -39,10 +39,35 @@ module Conferer.FromConfig
   , getKeyFromDefaults
   , getKey
 
+  , Fetch
+  , FieldDoc
+  , doc
+  , fetched
+  , field
+  , fieldWithDefault
+  , secretField
+  , internalField
+  , withDefaults
+  , derivingFrom
+  , oneOf
+  , opaque
+  , fetchFromConfigShownWith
+  , fetchResult
+  , Result(..)
+  , Entry(..)
+  , Origin(..)
+  , Problem(..)
+  , displayProblem
+  , Schema(..)
+  , SchemaKind(..)
+  , describeKeys
+  , runFetch
+
   , NotUserConfigurable(..)
   , unwrapNotConfigurable
   ) where
 
+import Conferer.Fetch.Internal
 import Conferer.FromConfig.Internal
 import Conferer.FromConfig.Internal.Types
 import Conferer.Config.Internal.Types

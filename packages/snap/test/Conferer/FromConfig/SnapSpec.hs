@@ -4,10 +4,13 @@ module Conferer.FromConfig.SnapSpec where
 import Test.Hspec
 
 import Conferer hiding (Config)
+import Conferer.Explain (lint)
+import Conferer.FromConfig
 import Conferer.Test
 import Conferer.FromConfig.Snap ()
 import Snap.Http.Server.Config
 import Snap.Internal.Core
+import Data.Maybe (isJust)
 
 spec :: Spec
 spec = do
@@ -45,3 +48,21 @@ spec = do
       getOther fetchedValue
         `shouldBe` Just 55
 
+  describe "fetching a snap configuration with an error handler" $ do
+    it "keeps it" $ do
+      config <- configWith [] []
+      fetchedValue <- fetchKey @(Config Snap ()) config "snap"
+        $ setErrorHandler (const $ return ()) (configDef :: Config Snap ())
+      isJust (getErrorHandler fetchedValue) `shouldBe` True
+    it "keeps the startup hook" $ do
+      config <- configWith [] []
+      fetchedValue <- fetchKey @(Config Snap ()) config "snap"
+        $ setStartupHook (const $ return ()) (configDef :: Config Snap ())
+      isJust (getStartupHook fetchedValue) `shouldBe` True
+  describe "explaining the keys" $ do
+    it "lists the ones that the user can configure, with a description" $ do
+      let schemas = describeKeys "" (fetched @(Config Snap ()))
+          foundKeys = schemaKey <$> (schemas >>= schemaChildren)
+      foundKeys `shouldContain` ["hostname", "locale", "port"]
+      foundKeys `shouldNotContain` ["errorHandler"]
+      lint schemas `shouldBe` []

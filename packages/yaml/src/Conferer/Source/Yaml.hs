@@ -19,14 +19,13 @@ import Conferer.Source.Null
 -- | Create a 'SourceCreator' from a yaml file that we get from the env
 -- with the same logic as 'JSON.JSONSource'
 fromConfig :: Key -> SourceCreator
-fromConfig key config = do
-  filePath <- getFilePathFromEnv key "yaml" config
-  fromFilePath' filePath
+fromConfig key =
+  (>>= fromFilePath') <$> fileFromEnv key "yaml"
 
 -- | Create a 'SourceCreator' by reading the provided path as json
 fromFilePath :: FilePath -> SourceCreator
-fromFilePath filePath _config =
-  fromFilePath' filePath
+fromFilePath filePath =
+  pure $ fromFilePath' filePath
 
 -- | Create a 'Source' by reading the provided path as json
 fromFilePath' :: FilePath -> IO Source

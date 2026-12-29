@@ -33,6 +33,7 @@ module Conferer.Config
 
 import Conferer.Config.Internal
 import Conferer.Config.Internal.Types
+import Conferer.Source.Creator (addSource, addSources)
 import Conferer.Key
 import Data.Function
 import Data.Dynamic (Dynamic)

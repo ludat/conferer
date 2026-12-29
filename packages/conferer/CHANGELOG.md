@@ -21,6 +21,18 @@ and this project adheres to [PVP](https://pvp.haskell.org/).
   `isKeyFragment` for consistency
 * Added `NotUserConfigurable` newtype to wrap non `FromConfig` types and ease the implementation of
   `FromConfig` instances
+* Added `Fetch`, a description of what has to be read to build a value. `describeKeys` lists its
+  keys without needing a `Config` and `runFetch` reads them, returning every problem and where each
+  value came from
+* Added `field`, `fieldWithDefault`, `secretField`, `internalField`, `withDefaults`, `derivingFrom`, `oneOf` and `opaque` to write
+  `FromConfig` instances
+* Added `fieldDocs` to `FromConfig` to describe the fields of a record. Using a field that doesn't
+  exist is a compile error
+* Added `fetchResult`, like `fetchFromConfig` but it returns every problem instead of throwing
+* Added `fetchOrExplain`, same as `fetch` but the user can run the program with `explain`,
+  `explain some.key` or `check` to know which keys there are and where their values come from
+* Added `declare`, `declareSubtree` and `fetchDeclared` for keys used outside of the main type
+* Added `lint` to find undocumented or duplicated keys on tests
 
 ### Removed
 
@@ -29,6 +41,24 @@ and this project adheres to [PVP](https://pvp.haskell.org/).
 
 ### Changed
 
+* **Breaking** `fromConfig` is now a `Fetch a` instead of a `Key -> Config -> IO a`. Instances that
+  use `Generic` or `fetchFromConfigWith` don't change, for the rest wrap the old function using
+  `opaque`
+* **Breaking** `SourceCreator` is now a `Fetch (IO Source)`, so the keys that configure sources can
+  be explained as well. For the ones that ignore the config use `pure` and for the rest wrap the old
+  function using `opaqueSource`
+* **Breaking** Replaced `getFilePathFromEnv` with `fileFromEnv`
+* **Breaking** `fetchFromConfigWith`, `fetchFromConfigByRead` and `fetchFromConfigByIsString` return
+  a `Fetch`
+* **Breaking** The keys that configure conferer are now inside of `conferer`: `env` is
+  `conferer.env` and `config.file` is `conferer.config.file`. The old names still work but print a
+  warning
+* **Breaking** Asking for a config file that doesn't exist is an error, before it was ignored. The
+  default file (`config/{env}.properties`) may still not exist
+* **Breaking** A `Maybe` fails if only some of its required keys are set, before it was `Nothing`.
+  Also it's always `Nothing` when nothing inside of it is set
+* `fetch` reports every problem instead of only the first one
+* Errors are printed to stderr
 * `listSubkeys` now ignores the defaults (since without a type parameter we can't guarantee that a value
     will always be found)
 * `FoundInSources` now contains the index of the source it was found on

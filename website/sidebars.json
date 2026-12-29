@@ -5,7 +5,8 @@
     "Core concepts": [
       "core-concepts",
       "sources",
-      "from-config"
+      "from-config",
+      "explain"
     ],
     "Sources": [
       "sources/basics",

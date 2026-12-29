@@ -5,8 +5,12 @@ module Conferer.FromConfig.HedisSpec where
 import Test.Hspec
 import Conferer.FromConfig.Hedis ()
 import Database.Redis
+import Data.Maybe (isJust)
+import qualified Network.TLS as TLS
 
 import Conferer
+import Conferer.Config (addDefault)
+import Conferer.FromConfig
 import Conferer.Test
 #if MIN_VERSION_hedis(0,16,0)
 import Conferer.FromConfig.Hedis (PortOrUnixSocket(..))
@@ -144,4 +148,32 @@ spec = do
       fetchedValue <- fetchKey config "hedis" configDef
       connectUsername fetchedValue `shouldBe` Just "username"
       connectAuth fetchedValue `shouldBe` Just "password"
+#endif
+
+  describe "with a default that has values the user can't configure" $ do
+    it "keeps them" $ do
+      config <- configWith [] []
+      fetchedValue <- fetchKey config "hedis" configDef { connectTimeout = Just 5 }
+      connectTimeout fetchedValue `shouldBe` Just 5
+#if MIN_VERSION_hedis(0,10,2)
+    it "keeps the tls params" $ do
+      config <- configWith [] []
+      fetchedValue <- fetchKey config "hedis" $
+        configDef { connectTLSParams = Just $ TLS.defaultParamsClient "host" "" }
+      isJust (connectTLSParams fetchedValue) `shouldBe` True
+#endif
+
+  describe "explaining the keys" $ do
+    it "lists the ones that the user can configure" $ do
+      let foundKeys = fmap schemaKey $ describeKeys "" (fetched @ConnectInfo) >>= schemaChildren
+      foundKeys `shouldContain` ["host", "port", "auth", "database", "maxConnections"]
+      foundKeys `shouldNotContain` ["timeout"]
+#if MIN_VERSION_hedis(0,10,0)
+    it "knows which values came from the url" $ do
+      config <- configWith [] [("url", "redis://username:password@host:42"), ("port", "72")]
+      result <- fetchResult @ConnectInfo "" $ addDefault "" (configDef @ConnectInfo) config
+      let origin key = [ entryOrigin entry | entry <- resultEntries result, entryKey entry == key ]
+      origin "host" `shouldBe` [DerivedFrom "url"]
+      origin "auth" `shouldBe` [DerivedFrom "url"]
+      origin "port" `shouldBe` [FromSource 0 "port"]
 #endif

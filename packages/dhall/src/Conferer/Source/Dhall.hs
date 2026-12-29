@@ -22,17 +22,16 @@ import Conferer.Source
 -- | Create a 'SourceCreator' from a dhall config file
 -- using 'fromFilePath'
 fromConfig :: Key -> SourceCreator
-fromConfig key config = do
-  filePath <- getFilePathFromEnv key "dhall" config
-  fromFilePath' filePath
+fromConfig key =
+  (>>= fromFilePath') <$> fileFromEnv key "dhall"
 
 
 -- | Create a 'SourceCreator' from a filepath reading it as dhall
 -- if the file doesn't exist do nothing, but if it has invalid
 -- dhall throw an exception.
 fromFilePath :: FilePath -> SourceCreator
-fromFilePath filePath _config =
-  fromFilePath' filePath
+fromFilePath filePath =
+  pure $ fromFilePath' filePath
 
 -- | Create a 'Source' from a filepath reading it as dhall
 -- if the file doesn't exist do nothing, but if it has invalid
