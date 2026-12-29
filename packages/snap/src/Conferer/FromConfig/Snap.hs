@@ -7,6 +7,7 @@
 --
 -- FromConfig instance for snap
 {-# LANGUAGE TypeApplications #-}
+{-# LANGUAGE ApplicativeDo #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
 module Conferer.FromConfig.Snap where
 
@@ -79,28 +80,25 @@ desconstructSnapConfigToDefaults Snap.Config{..} =
   ]
 
 instance forall a m. (FromConfig a, Typeable a, Snap.MonadSnap m, Typeable m) => FromConfig (Snap.Config m a) where
-  fromConfig = opaque $ \key originalConfig -> do
-    config <- addDefaultsAfterDeconstructingToDefaults
-      (desconstructSnapConfigToDefaults :: Snap.Config m a -> [(Key, Dynamic)])
-      key originalConfig
-    defaultTimeout <- fetchFromConfig (key /. "defaultTimeout") config
-    accessLog <- fetchFromConfig (key /. "accessLog") config
-    bind <- fetchFromConfig (key /. "bind") config
-    compression <- fetchFromConfig (key /. "compression") config
-    errorLog <- fetchFromConfig (key /. "errorLog") config
-    hostname <- fetchFromConfig (key /. "hostname") config
-    locale <- fetchFromConfig (key /. "locale") config
-    port <- fetchFromConfig (key /. "port") config
-    proxyType <- fetchFromConfig (key /. "proxyType") config
-    sslbind <- fetchFromConfig (key /. "sslBind") config
-    sslcert <- fetchFromConfig (key /. "sslCert") config
-    sslkey <- fetchFromConfig (key /. "sslKey") config
-    sslchaincert <- fetchFromConfig (key /. "sslChainCert") config
-    sslport <- fetchFromConfig (key /. "sslPort") config
-    verbose <- fetchFromConfig (key /. "verbose") config
-    unixsocket <- fetchFromConfig (key /. "unixSocket") config
-    unixaccessmode <- fetchFromConfig (key /. "unixSocketAccessMode") config
-    errorHandler <- fmap unwrapNotConfigurable <$> fetchFromConfig (key /. "errorHandler") config
-    startupHook <- fmap unwrapNotConfigurable <$> fetchFromConfig (key /. "startupHook") config
-    other <- fetchFromConfig @(Maybe a) (key /. "other") config
+  fromConfig = withDefaults desconstructSnapConfigToDefaults $ do
+    defaultTimeout <- field "defaultTimeout" "Timeout of the requests in seconds"
+    accessLog <- field "accessLog" "File for the access log, or none to disable it"
+    bind <- field "bind" "Address to bind to for http"
+    compression <- field "compression" "Whether to compress the responses"
+    errorLog <- field "errorLog" "File for the error log, or none to disable it"
+    hostname <- field "hostname" "Name of the server"
+    locale <- field "locale" "Locale to use"
+    port <- field "port" "Port to listen on for http"
+    proxyType <- field "proxyType" "Kind of proxy in front of the server: none, haproxy or x-forwarded-for"
+    sslbind <- field "sslBind" "Address to bind to for https"
+    sslcert <- field "sslCert" "Path of the ssl certificate"
+    sslkey <- field "sslKey" "Path of the ssl private key"
+    sslchaincert <- field "sslChainCert" "Whether the ssl certificate file has the complete chain"
+    sslport <- field "sslPort" "Port to listen on for https"
+    verbose <- field "verbose" "Whether to write server status updates to stderr"
+    unixsocket <- field "unixSocket" "Absolute path of the unix socket to listen on"
+    unixaccessmode <- field "unixSocketAccessMode" "Access mode of the unix socket"
+    errorHandler <- fmap unwrapNotConfigurable <$> field "errorHandler" "Only configurable by the programmer"
+    startupHook <- fmap unwrapNotConfigurable <$> field "startupHook" "Only configurable by the programmer"
+    other <- field @(Maybe a) "other" "Configuration of the application"
     pure Snap.Config{..}

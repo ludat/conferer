@@ -7,7 +7,9 @@
 --
 -- FromConfig instance for hspec
 {-# OPTIONS_GHC -fno-warn-orphans #-}
+{-# OPTIONS_GHC -Wno-deprecations #-}
 {-# LANGUAGE CPP #-}
+{-# LANGUAGE ApplicativeDo #-}
 module Conferer.FromConfig.Hspec where
 
 import Conferer.FromConfig
@@ -111,7 +113,7 @@ desconstructHspecConfigToDefaults Hspec.Config{..} =
   , ("formatter", toDyn configFormatter)
 #endif
   , ("rerunAllOnSuccess", toDyn configRerunAllOnSuccess)
-  , ("filterPredicate", toDyn $ NotUserConfigurable <$> configFilterPredicate)
+  , ("filterPredicate", toDyn configFilterPredicate)
 #if !MIN_VERSION_hspec_core(2,8,0)
   , ("outputFile", toDyn configOutputFile)
 #endif
@@ -182,93 +184,95 @@ desconstructHspecConfigToDefaults Hspec.Config{..} =
   ]
 
 instance FromConfig Hspec.Config where
-  fromConfig = opaque $ \key originalConfig -> do
-    config <- addDefaultsAfterDeconstructingToDefaults
-      desconstructHspecConfigToDefaults
-      key originalConfig
-
-    configDryRun <- fetchFromConfig (key /. "dryRun") config
+  fromConfig = withDefaults desconstructHspecConfigToDefaults $ do
+    configDryRun <- field "dryRun" "Report the tests without running them"
 #if MIN_VERSION_hspec_core(2,9,0)
-    configFailFast <- fetchFromConfig (key /. "failFast") config
+    configFailFast <- field "failFast" "Stop on the first failure"
 #else
-    configFastFail <- fetchFromConfig (key /. "fastFail") config
+    configFastFail <- field "fastFail" "Stop on the first failure"
 #endif
-    configRerun <- fetchFromConfig (key /. "rerun") config
-    configQuickCheckMaxSuccess <- fetchFromConfig (key /. "quickCheckMaxSuccess") config
-    configQuickCheckMaxDiscardRatio <- fetchFromConfig (key /. "quickCheckMaxDiscardRatio") config
-    configQuickCheckMaxSize <- fetchFromConfig (key /. "quickCheckMaxSize") config
-    configSmallCheckDepth <- fetchFromConfig (key /. "smallCheckDepth") config
-    configColorMode <- fetchFromConfig (key /. "colorMode") config
-    configHtmlOutput <- fetchFromConfig (key /. "htmlOutput") config
-    configFormatter <- fetchFromConfig (key /. "formatter") config
-    configRerunAllOnSuccess <- fetchFromConfig (key /. "rerunAllOnSuccess") config
-    configFilterPredicate <- fmap unwrapNotConfigurable <$> fetchFromConfig (key /. "filterPredicate") config
+    configRerun <- field "rerun" "Only run the tests that failed on the previous run"
+    configQuickCheckMaxSuccess <- field "quickCheckMaxSuccess" "Successful tests needed for a QuickCheck property to pass"
+    configQuickCheckMaxDiscardRatio <- field "quickCheckMaxDiscardRatio" "Maximum of discarded tests by successful one for QuickCheck"
+    configQuickCheckMaxSize <- field "quickCheckMaxSize" "Size to use for the biggest QuickCheck test cases"
+    configSmallCheckDepth <- field "smallCheckDepth" "Maximum depth for SmallCheck"
+    configColorMode <- field "colorMode" "Use colors: auto, never or always"
+    configHtmlOutput <- field "htmlOutput" "Produce html"
+    configFormatter <- field "formatter" "Formatter for the results: silent, checks, specdoc, progress or failed-examples"
+    configRerunAllOnSuccess <- field "rerunAllOnSuccess" "Run every test after a successful rerun"
+    configFilterPredicate <- internalField "filterPredicate"
 #if !MIN_VERSION_hspec_core(2,8,0)
-    NotUserConfigurable configOutputFile <- fetchFromConfig (key /. "outputFile") config
+    configOutputFile <- internalField "outputFile"
 #endif
 #if MIN_VERSION_hspec_core(2,1,1)
-    NotUserConfigurable configSkipPredicate <- fetchFromConfig (key /. "skipPredicate") config
+    configSkipPredicate <- internalField "skipPredicate"
 #endif
 #if MIN_VERSION_hspec_core(2,1,9)
-    configConcurrentJobs <- fetchFromConfig (key /. "concurrentJobs") config
+    configConcurrentJobs <- field "concurrentJobs" "Maximum number of tests to run in parallel"
 #endif
 #if MIN_VERSION_hspec_core(2,4,0)
-    configIgnoreConfigFile <- fetchFromConfig (key /. "ignoreConfigFile") config
-    configPrintCpuTime <- fetchFromConfig (key /. "printCpuTime") config
-    configDiff <- fetchFromConfig (key /. "diff") config
+    configIgnoreConfigFile <- field "ignoreConfigFile" "Ignore .hspec config files"
+    configPrintCpuTime <- field "printCpuTime" "Include the cpu time on the summary"
+    configDiff <- field "diff" "Show colorized diffs"
 #endif
 #if MIN_VERSION_hspec_core(2,4,2)
-    configFailureReport <- fetchFromConfig (key /. "failureReport") config
+    configFailureReport <- field "failureReport" "File used to read and write the failures for rerun"
 #endif
 #if MIN_VERSION_hspec_core(2,7,0)
-    configFocusedOnly <- fetchFromConfig (key /. "focusedOnly") config
-    configFailOnFocused <- fetchFromConfig (key /. "failOnFocused") config
+    configFocusedOnly <- field "focusedOnly" "Only run the focused tests"
+    configFailOnFocused <- field "failOnFocused" "Fail if there are focused tests"
 #endif
 #if MIN_VERSION_hspec_core(2,7,3)
-    configRandomize <- fetchFromConfig (key /. "randomize") config
+    configRandomize <- field "randomize" "Run the tests in random order"
 #endif
 #if MIN_VERSION_hspec_core(2,8,0)
-    configPrintSlowItems <- fetchFromConfig (key /. "printSlowItems") config
-    configQuickCheckMaxShrinks <- fetchFromConfig (key /. "quickCheckMaxShrinks") config
-    configTimes <- fetchFromConfig (key /. "times") config
-    configFormat <- fmap unFormat <$> fetchFromConfig (key /. "format") config
+    configPrintSlowItems <- field "printSlowItems" "How many of the slowest tests to print"
+    configQuickCheckMaxShrinks <- field "quickCheckMaxShrinks" "Maximum number of shrinks for QuickCheck, 0 to disable them"
+    configTimes <- field "times" "Print how long each test takes"
+    configFormat <- fmap unFormat <$> field "format" "Format of the results: silent, checks, specdoc, progress or failed-examples"
 #endif
 #if MIN_VERSION_hspec_core(2,9,0)
-    configUnicodeMode <- fetchFromConfig (key /. "unicodeMode") config
-    NotUserConfigurable configAvailableFormatters <- fetchFromConfig (key /. "availableFormatters") config
+    configUnicodeMode <- field "unicodeMode" "Use unicode: auto, never or always"
+    configAvailableFormatters <- internalField "availableFormatters"
 #endif
 #if MIN_VERSION_hspec_core(2,9,2)
-    configPrettyPrint <- fetchFromConfig (key /. "prettyPrint") config
+    configPrettyPrint <- field "prettyPrint" "Pretty print the values when there is a failure"
 #endif
 #if MIN_VERSION_hspec_core(2,10,0)
-    NotUserConfigurable configPrettyPrintFunction <- fetchFromConfig (key /. "prettyPrintFunction") config
+    configPrettyPrintFunction <- internalField "prettyPrintFunction"
 #endif
 #if MIN_VERSION_hspec_core(2,10,2)
-    configFailOnPending <- fetchFromConfig (key /. "failOnPending") config
+    configFailOnPending <- field "failOnPending" "Fail if there are pending tests"
 #endif
 #if MIN_VERSION_hspec_core(2,10,5)
-    configFailOnEmpty <- fetchFromConfig (key /. "failOnEmpty") config
+    configFailOnEmpty <- field "failOnEmpty" "Fail if no test was run"
 #endif
 #if MIN_VERSION_hspec_core(2,10,6)
-    configDiffContext <- fetchFromConfig (key /. "diffContext") config
-    NotUserConfigurable configExternalDiff <- fetchFromConfig (key /. "externalDiff") config
+    configDiffContext <- field "diffContext" "Lines of context to show on diffs"
+    configExternalDiff <- internalField "externalDiff"
 #endif
 #if MIN_VERSION_hspec_core(2,11,0)
-    configFailOnEmptyDescription <- fetchFromConfig (key /. "failOnEmptyDescription") config
+    configFailOnEmptyDescription <- field "failOnEmptyDescription" "Fail if there are tests without a description"
 #endif
 #if MIN_VERSION_hspec_core(2,11,2)
-    configExpertMode <- fetchFromConfig (key /. "expertMode") config
+    configExpertMode <- field "expertMode" "Print less information, for people that already know hspec"
 #endif
 #if MIN_VERSION_hspec_core(2,11,5)
-    NotUserConfigurable configFormatException <- fetchFromConfig (key /. "formatException") config
+    configFormatException <- internalField "formatException"
 #endif
 #if MIN_VERSION_hspec_core(2,11,8)
-    configSeed <- fetchFromConfig (key /. "seed") config
-    let configQuickCheckSeed = Nothing
+    configSeed <- field "seed" "Seed for everything that is random"
 #else
-    configQuickCheckSeed <- fetchFromConfig (key /. "quickCheckSeed") config
+    configQuickCheckSeed <- field "quickCheckSeed" "Seed for QuickCheck"
 #endif
 #if MIN_VERSION_hspec_core(2,11,10)
-    NotUserConfigurable configAnnotations <- fetchFromConfig (key /. "annotations") config
+    configAnnotations <- internalField "annotations"
 #endif
-    pure Hspec.Config{..}
+    pure Hspec.Config
+      {
+#if MIN_VERSION_hspec_core(2,11,8)
+        configQuickCheckSeed = Nothing
+      ,
+#endif
+        ..
+      }

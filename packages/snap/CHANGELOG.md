@@ -8,7 +8,7 @@ and this project adheres to [PVP](https://pvp.haskell.org/).
 
 ### Changed
 
-* Update instance to the new `FromConfig`
+* Update instance to the new `FromConfig`, so its keys can be explained
 * Fixed that the defaults for `errorHandler` and `startupHook` were ignored
 
 ## [v1.0.0.0] 2020-12-29
